@@ -421,10 +421,19 @@ public class LoadoutUI : MonoBehaviour, IDropHandler
             IReadOnlyList<WeaponData> weapons = inv.OwnedWeapons;
             if (weapons != null)
             {
+                List<WeaponData> sortedWeapons = new List<WeaponData>(weapons.Count);
                 for (int i = 0; i < weapons.Count; i++)
                 {
-                    if (weapons[i] == null) continue;
-                    SpawnItemCard(weapons[i], inv);
+                    if (weapons[i] != null)
+                        sortedWeapons.Add(weapons[i]);
+                }
+
+                // Display higher rarities first while preserving relative order within the same tier
+                sortedWeapons.Sort((a, b) => ((int)b.rarity).CompareTo((int)a.rarity));
+
+                for (int i = 0; i < sortedWeapons.Count; i++)
+                {
+                    SpawnItemCard(sortedWeapons[i], inv);
                     spawnedCount++;
                 }
             }

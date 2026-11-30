@@ -69,6 +69,7 @@ public class ShopUI : MonoBehaviour
     [SerializeField] private Button inspectDismissButton;
     [SerializeField] private TextMeshProUGUI inspectTitleText;
     [SerializeField] private TextMeshProUGUI inspectCategoryText;
+    [SerializeField] private RarityBarUI inspectRarityBar;
     [SerializeField] private TextMeshProUGUI inspectPriceStockText;
     [SerializeField] private TextMeshProUGUI inspectDetailsText;
     [SerializeField] private Button inspectCloseButton;
@@ -314,6 +315,26 @@ public class ShopUI : MonoBehaviour
 
         if (inspectCategoryText != null)
             inspectCategoryText.text = listing.GetCategoryTag();
+
+        if (listing.hasRarity)
+        {
+            if (inspectRarityBar == null && inspectCategoryText != null && inspectCategoryText.transform.parent != null)
+            {
+                inspectRarityBar = RarityBarUI.CreateUnder(
+                    inspectCategoryText.transform.parent,
+                    inspectCategoryText.transform.GetSiblingIndex() + 1,
+                    inspectCategoryText.font,
+                    height: 18f,
+                    fontSize: 10f);
+            }
+
+            if (inspectRarityBar != null)
+                inspectRarityBar.SetRarity(listing.rarity, dimmed: listing.IsSoldOut);
+        }
+        else if (inspectRarityBar != null)
+        {
+            inspectRarityBar.Hide();
+        }
 
         if (inspectPriceStockText != null)
         {

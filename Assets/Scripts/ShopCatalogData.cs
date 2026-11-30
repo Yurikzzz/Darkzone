@@ -78,6 +78,8 @@ public class ShopListingRuntime
     public ShopPoolEntry sourceEntry;
     public ScriptableObject itemAsset;
     public ShopCategory category;
+    public bool hasRarity;
+    public LootRarity rarity = LootRarity.Common;
     public int price;
     public int initialStock;
     public int remainingStock;
@@ -131,10 +133,14 @@ public class ShopListingRuntime
 
         if (itemAsset is WeaponData weapon)
         {
+            WeaponData.ScaledStats stats = hasRarity
+                ? weapon.GetScaledStats(rarity)
+                : weapon.GetScaledStats(weapon.rarity);
+
             string dmgPart = weapon.bulletsPerShot > 1
-                ? $"DMG {weapon.damage.ToString("0", CultureInfo.InvariantCulture)}x{weapon.bulletsPerShot}"
-                : $"DMG {weapon.damage.ToString("0", CultureInfo.InvariantCulture)}";
-            return $"{dmgPart}  •  MAG {weapon.magazineSize}";
+                ? $"DMG {stats.damage.ToString("0.#", CultureInfo.InvariantCulture)}x{weapon.bulletsPerShot}"
+                : $"DMG {stats.damage.ToString("0.#", CultureInfo.InvariantCulture)}";
+            return $"{dmgPart}  •  MAG {stats.magazineSize}";
         }
 
         if (itemAsset is ConsumableData consumable)
@@ -181,21 +187,25 @@ public class ShopListingRuntime
     {
         if (itemAsset is WeaponData weapon)
         {
+            LootRarity effectiveRarity = hasRarity ? rarity : weapon.rarity;
+            WeaponData.ScaledStats stats = weapon.GetScaledStats(effectiveRarity);
+            string rarityHex = ColorUtility.ToHtmlStringRGB(LootRarityUtility.GetColor(effectiveRarity));
             string mode = weapon.isAutomatic ? "AUTOMATIC" : "SEMI-AUTO";
             string cal = string.IsNullOrWhiteSpace(weapon.caliber) ? "STANDARD" : weapon.caliber.ToUpperInvariant();
             string dmg = weapon.bulletsPerShot > 1
-                ? $"{weapon.damage.ToString("0.#", CultureInfo.InvariantCulture)} x {weapon.bulletsPerShot} PELLETS"
-                : weapon.damage.ToString("0.#", CultureInfo.InvariantCulture);
+                ? $"{stats.damage.ToString("0.#", CultureInfo.InvariantCulture)} x {weapon.bulletsPerShot} PELLETS"
+                : stats.damage.ToString("0.#", CultureInfo.InvariantCulture);
 
             return
+                $"RARITY:     <color=#{rarityHex}>{LootRarityUtility.GetDisplayName(effectiveRarity)}</color>\n" +
                 $"FIRE MODE:  {mode}\n" +
                 $"CALIBER:    {cal}\n" +
                 $"DAMAGE:     {dmg}\n" +
-                $"FIRE RATE:  {weapon.fireRate.ToString("0.##", CultureInfo.InvariantCulture)} / S\n" +
-                $"MAGAZINE:   {weapon.magazineSize} RDS\n" +
-                $"RELOAD:     {weapon.reloadTime.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
-                $"RANGE:      {weapon.bulletRange.ToString("0.#", CultureInfo.InvariantCulture)} M\n" +
-                $"SPREAD:     {weapon.bulletSpread.ToString("0.#", CultureInfo.InvariantCulture)}°";
+                $"FIRE RATE:  {stats.fireRate.ToString("0.##", CultureInfo.InvariantCulture)} / S\n" +
+                $"MAGAZINE:   {stats.magazineSize} RDS\n" +
+                $"RELOAD:     {stats.reloadTime.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
+                $"RANGE:      {stats.bulletRange.ToString("0.#", CultureInfo.InvariantCulture)} M\n" +
+                $"SPREAD:     {stats.bulletSpread.ToString("0.##", CultureInfo.InvariantCulture)}°";
         }
 
         if (itemAsset is ConsumableData consumable)
@@ -323,12 +333,23 @@ public class ShopCatalogData : ScriptableObject
 
     private ShopListingRuntime CreateRuntimeListing(ShopPoolEntry entry)
     {
+        bool supportsRarity = entry.itemAsset is IRarityItem
+            || entry.category == ShopCategory.Weapons
+            || entry.category == ShopCategory.Equipment;
+        LootRarity rolledRarity = supportsRarity
+            ? LootRarityUtility.RollUniformRarity()
+            : LootRarity.Common;
+
+        float rarityPriceFactor = supportsRarity ? LootRarityUtility.GetPriceMultiplier(rolledRarity) : 1f;
+        float varianceFactor = (entry.priceVariance > 0f && entry.basePrice > 0)
+            ? UnityEngine.Random.Range(1f - entry.priceVariance, 1f + entry.priceVariance)
+            : 1f;
+
         int rolledPrice = Mathf.Max(0, entry.basePrice);
-        if (entry.priceVariance > 0f && entry.basePrice > 0)
+        if (entry.basePrice > 0 && (supportsRarity || entry.priceVariance > 0f))
         {
-            float factor = UnityEngine.Random.Range(1f - entry.priceVariance, 1f + entry.priceVariance);
             int step = Mathf.Max(1, priceRoundingStep);
-            rolledPrice = Mathf.Max(0, Mathf.RoundToInt((entry.basePrice * factor) / step) * step);
+            rolledPrice = Mathf.Max(0, Mathf.RoundToInt((entry.basePrice * rarityPriceFactor * varianceFactor) / step) * step);
         }
 
         int rolledStock;
@@ -352,6 +373,8 @@ public class ShopCatalogData : ScriptableObject
             sourceEntry = entry,
             itemAsset = entry.itemAsset,
             category = entry.category,
+            hasRarity = supportsRarity,
+            rarity = rolledRarity,
             price = rolledPrice,
             initialStock = rolledStock,
             remainingStock = rolledStock

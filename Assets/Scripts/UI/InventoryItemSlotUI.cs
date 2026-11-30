@@ -18,6 +18,7 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
     [SerializeField] private Image iconImage;
     [SerializeField] private TextMeshProUGUI titleText;
     [SerializeField] private TextMeshProUGUI statsText;
+    [SerializeField] private RarityBarUI rarityBar;
 
     [Header("Item Actions")]
     [SerializeField] private GameObject stackBadge;
@@ -46,11 +47,17 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
     private bool isEquipped;
     private bool canUnequip;
     private bool isDraggingThisItem;
+    private LayoutElement rootLayoutElement;
+    private float baseCardHeight = -1f;
 
     private void Awake()
     {
         if (canvasGroup == null)
             canvasGroup = GetComponent<CanvasGroup>();
+
+        rootLayoutElement = GetComponent<LayoutElement>();
+        if (rootLayoutElement != null && baseCardHeight < 0f)
+            baseCardHeight = rootLayoutElement.preferredHeight > 0f ? rootLayoutElement.preferredHeight : rootLayoutElement.minHeight;
 
         if (iconImage != null)
             iconImage.raycastTarget = false;
@@ -114,8 +121,11 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
                 titleText.text = weapon.weaponName;
             if (statsText != null)
             {
+                string dmgStr = weapon.bulletsPerShot > 1
+                    ? $"{weapon.damage:0.#}x{weapon.bulletsPerShot}"
+                    : $"{weapon.damage:0.#}";
                 statsText.text =
-                    $"<color=#8A919A>DMG {weapon.damage:0}</color>  <color=#4F555E>•</color>  " +
+                    $"<color=#8A919A>DMG {dmgStr}</color>  <color=#4F555E>•</color>  " +
                     $"<color=#8A919A>MAG {weapon.magazineSize}</color>  <color=#4F555E>•</color>  " +
                     $"<color=#4F555E>{(weapon.isAutomatic ? "AUTO" : "SEMI")}</color>";
             }
@@ -164,6 +174,8 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
                 statsText.text = "<color=#8A919A>Equipment gear</color>";
         }
 
+        UpdateRarityBar(item);
+
         if (borderImage != null)
             borderImage.color = isEquipped ? equippedBorderColor : defaultBorderColor;
 
@@ -195,6 +207,45 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
 
         if (trashButton != null)
             trashButton.gameObject.SetActive(true);
+    }
+
+    private void UpdateRarityBar(ScriptableObject item)
+    {
+        bool hasRarity = LootRarityUtility.TryGetRarity(item, out LootRarity rarity);
+        if (hasRarity)
+        {
+            if (rarityBar == null && titleText != null && titleText.transform.parent != null)
+            {
+                TMP_FontAsset font = statsText != null && statsText.font != null ? statsText.font : titleText.font;
+                rarityBar = RarityBarUI.CreateUnder(
+                    titleText.transform.parent,
+                    titleText.transform.GetSiblingIndex() + 1,
+                    font,
+                    height: 16f,
+                    fontSize: 9.5f);
+            }
+
+            if (rarityBar != null)
+                rarityBar.SetRarity(rarity);
+
+            if (rootLayoutElement != null && baseCardHeight > 0f)
+            {
+                float expanded = Mathf.Max(baseCardHeight, 96f);
+                rootLayoutElement.minHeight = expanded;
+                rootLayoutElement.preferredHeight = expanded;
+            }
+        }
+        else
+        {
+            if (rarityBar != null)
+                rarityBar.Hide();
+
+            if (rootLayoutElement != null && baseCardHeight > 0f)
+            {
+                rootLayoutElement.minHeight = baseCardHeight;
+                rootLayoutElement.preferredHeight = baseCardHeight;
+            }
+        }
     }
 
     public void OnPointerClick(PointerEventData eventData)

@@ -197,7 +197,7 @@ MonoBehaviour:
   promptText: '[E] Open Chest'
   openingText: Opening...
   timerOffset: {x: 0, y: 1.2}
-  defaultRarity: 1
+  defaultRarity: 2
   randomizeRarity: 1
   availableLoot:
   - {fileID: 11400000, guid: ecb46f00669e4224285b7ac6d5aa98b8, type: 2}

@@ -38,6 +38,7 @@ public class LoadoutSlotUI : MonoBehaviour, IDropHandler, IPointerClickHandler, 
     [SerializeField] private Image statusBadgeDot;
     [SerializeField] private TextMeshProUGUI statusBadgeText;
     [SerializeField] private TextMeshProUGUI nameText;
+    [SerializeField] private RarityBarUI rarityBar;
     [SerializeField] private GameObject bottomRow;
     [SerializeField] private TextMeshProUGUI statsText;
     [SerializeField] private bool showStatsRow = true;
@@ -174,8 +175,11 @@ public class LoadoutSlotUI : MonoBehaviour, IDropHandler, IPointerClickHandler, 
             }
             if (statsText != null)
             {
+                string dmgStr = weapon.bulletsPerShot > 1
+                    ? $"{weapon.damage:0.#}x{weapon.bulletsPerShot}"
+                    : $"{weapon.damage:0.#}";
                 statsText.text =
-                    $"<color=#8A919A>DMG {weapon.damage:0}</color>  <color=#4F555E>•</color>  " +
+                    $"<color=#8A919A>DMG {dmgStr}</color>  <color=#4F555E>•</color>  " +
                     $"<color=#8A919A>MAG {weapon.magazineSize}</color>  <color=#4F555E>•</color>  " +
                     $"<color=#4F555E>{(weapon.isAutomatic ? "AUTO" : "SEMI")}</color>";
             }
@@ -248,6 +252,7 @@ public class LoadoutSlotUI : MonoBehaviour, IDropHandler, IPointerClickHandler, 
         if (headerText != null)
             headerText.color = occupied ? secondaryTextColor : mutedTextColor;
 
+        UpdateRarityBar(item);
         UpdateStatusBadge(occupied);
         ApplyRestingCardColors(occupied);
 
@@ -260,6 +265,30 @@ public class LoadoutSlotUI : MonoBehaviour, IDropHandler, IPointerClickHandler, 
 
         if (bottomRow != null)
             bottomRow.SetActive(showStatsRow || showUnequip);
+    }
+
+    private void UpdateRarityBar(ScriptableObject item)
+    {
+        if (LootRarityUtility.TryGetRarity(item, out LootRarity rarity))
+        {
+            if (rarityBar == null && nameText != null && nameText.transform.parent != null)
+            {
+                TMP_FontAsset font = statsText != null && statsText.font != null ? statsText.font : nameText.font;
+                rarityBar = RarityBarUI.CreateUnder(
+                    nameText.transform.parent,
+                    nameText.transform.GetSiblingIndex() + 1,
+                    font,
+                    height: 15f,
+                    fontSize: 9f);
+            }
+
+            if (rarityBar != null)
+                rarityBar.SetRarity(rarity);
+        }
+        else if (rarityBar != null)
+        {
+            rarityBar.Hide();
+        }
     }
 
     private void HandleDecreaseClick()

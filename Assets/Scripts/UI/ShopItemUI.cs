@@ -24,6 +24,7 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
     [SerializeField] private TextMeshProUGUI categoryText;
     [SerializeField] private TextMeshProUGUI stockText;
     [SerializeField] private TextMeshProUGUI nameText;
+    [SerializeField] private RarityBarUI rarityBar;
     [SerializeField] private TextMeshProUGUI metaText;
     [SerializeField] private Image coinIconImage;
     [SerializeField] private TextMeshProUGUI priceText;
@@ -42,6 +43,8 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
     private ShopListingRuntime boundListing;
     private Action<ShopListingRuntime> onSelectCallback;
     private Action<ShopListingRuntime> onInspectCallback;
+    private LayoutElement rootLayoutElement;
+    private float baseCardHeight = -1f;
 
     private static Color Hex(string hex)
     {
@@ -53,6 +56,10 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
     {
         if (canvasGroup == null)
             canvasGroup = GetComponent<CanvasGroup>();
+
+        rootLayoutElement = GetComponent<LayoutElement>();
+        if (rootLayoutElement != null && baseCardHeight < 0f)
+            baseCardHeight = rootLayoutElement.preferredHeight > 0f ? rootLayoutElement.preferredHeight : rootLayoutElement.minHeight;
 
         if (iconImage != null)
             iconImage.raycastTarget = false;
@@ -124,6 +131,8 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
             metaText.color = soldOut ? TextMuted : TextSecondary;
         }
 
+        UpdateRarityBar(listing, soldOut);
+
         Color priceColor = soldOut ? TextMuted : AccentCoin;
         if (coinIconImage != null)
             coinIconImage.color = priceColor;
@@ -154,6 +163,44 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
             else
             {
                 iconImage.enabled = false;
+            }
+        }
+    }
+
+    private void UpdateRarityBar(ShopListingRuntime listing, bool soldOut)
+    {
+        if (listing != null && listing.hasRarity)
+        {
+            if (rarityBar == null && nameText != null && nameText.transform.parent != null)
+            {
+                TMP_FontAsset font = metaText != null && metaText.font != null ? metaText.font : nameText.font;
+                rarityBar = RarityBarUI.CreateUnder(
+                    nameText.transform.parent,
+                    nameText.transform.GetSiblingIndex() + 1,
+                    font,
+                    height: 15f,
+                    fontSize: 9f);
+            }
+
+            if (rarityBar != null)
+                rarityBar.SetRarity(listing.rarity, dimmed: soldOut);
+
+            if (rootLayoutElement != null && baseCardHeight > 0f)
+            {
+                float expanded = Mathf.Max(baseCardHeight, 92f);
+                rootLayoutElement.minHeight = expanded;
+                rootLayoutElement.preferredHeight = expanded;
+            }
+        }
+        else
+        {
+            if (rarityBar != null)
+                rarityBar.Hide();
+
+            if (rootLayoutElement != null && baseCardHeight > 0f)
+            {
+                rootLayoutElement.minHeight = baseCardHeight;
+                rootLayoutElement.preferredHeight = baseCardHeight;
             }
         }
     }

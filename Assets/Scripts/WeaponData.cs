@@ -1,11 +1,25 @@
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "NewWeapon", menuName = "Weapons/Weapon Data")]
-public class WeaponData : ScriptableObject
+public class WeaponData : ScriptableObject, IRarityItem
 {
+    public struct ScaledStats
+    {
+        public float damage;
+        public float fireRate;
+        public int magazineSize;
+        public float bulletRange;
+        public float bulletSpeed;
+        public float reloadTime;
+        public float bulletSpread;
+    }
+
     [Header("General")]
     [Tooltip("Display name of the weapon.")]
     public string weaponName = "Pistol";
+
+    [Tooltip("Loot rarity tier of this weapon instance.")]
+    public LootRarity rarity = LootRarity.Common;
 
     [Tooltip("If true, holding down fire fires continuously. If false, each click fires one shot.")]
     public bool isAutomatic = false;
@@ -103,14 +117,96 @@ public class WeaponData : ScriptableObject
     [System.NonSerialized]
     public bool isRuntimeInstance;
 
+    [System.NonSerialized]
+    private WeaponData sourceTemplate;
+
+    [System.NonSerialized]
+    private bool rarityScalingApplied;
+
+    public LootRarity Rarity => rarity;
+
     /// <summary>
-    /// Creates an independent runtime instance of this weapon with its own separate stats.
+    /// Returns the original unscaled template asset for this weapon.
+    /// </summary>
+    public WeaponData GetTemplate()
+    {
+        return sourceTemplate != null ? sourceTemplate : this;
+    }
+
+    /// <summary>
+    /// Computes the rarity-scaled combat stats from this weapon's unscaled template without allocating.
+    /// </summary>
+    public ScaledStats GetScaledStats(LootRarity targetRarity)
+    {
+        WeaponData template = GetTemplate();
+
+        float dmg = Mathf.Round(template.damage * LootRarityUtility.GetDamageMultiplier(targetRarity) * 10f) / 10f;
+        float rof = Mathf.Round(template.fireRate * LootRarityUtility.GetFireRateMultiplier(targetRarity) * 100f) / 100f;
+        int mag = Mathf.Max(1, Mathf.RoundToInt(template.magazineSize * LootRarityUtility.GetMagazineMultiplier(targetRarity)));
+        float range = Mathf.Round(template.bulletRange * LootRarityUtility.GetRangeMultiplier(targetRarity) * 10f) / 10f;
+        float speed = Mathf.Round(template.bulletSpeed * LootRarityUtility.GetRangeMultiplier(targetRarity) * 10f) / 10f;
+        float reload = Mathf.Max(0.2f, Mathf.Round(template.reloadTime * LootRarityUtility.GetReloadTimeMultiplier(targetRarity) * 100f) / 100f);
+        float spread = Mathf.Max(0f, Mathf.Round(template.bulletSpread * LootRarityUtility.GetSpreadMultiplier(targetRarity) * 100f) / 100f);
+
+        return new ScaledStats
+        {
+            damage = dmg,
+            fireRate = Mathf.Max(0.01f, rof),
+            magazineSize = mag,
+            bulletRange = Mathf.Max(1f, range),
+            bulletSpeed = Mathf.Max(1f, speed),
+            reloadTime = reload,
+            bulletSpread = spread
+        };
+    }
+
+    /// <summary>
+    /// Creates an independent runtime instance of this weapon preserving its current rarity and stats.
     /// </summary>
     public WeaponData CreateRuntimeInstance()
     {
-        WeaponData instance = Instantiate(this);
-        instance.name = name;
+        if (rarityScalingApplied)
+        {
+            WeaponData copy = Instantiate(this);
+            copy.name = name;
+            copy.isRuntimeInstance = true;
+            copy.sourceTemplate = GetTemplate();
+            copy.rarityScalingApplied = true;
+            return copy;
+        }
+
+        return CreateRuntimeInstance(rarity);
+    }
+
+    /// <summary>
+    /// Creates an independent runtime instance of this weapon scaled to the specified rarity tier.
+    /// Always derives stats from the unscaled template asset to prevent double-scaling.
+    /// </summary>
+    public WeaponData CreateRuntimeInstance(LootRarity targetRarity)
+    {
+        WeaponData template = GetTemplate();
+        WeaponData instance = Instantiate(template);
+        instance.name = template.name;
         instance.isRuntimeInstance = true;
+        instance.sourceTemplate = template;
+        instance.ApplyRarityScaling(targetRarity);
         return instance;
+    }
+
+    /// <summary>
+    /// Applies the specified rarity's stat multipliers from the unscaled template onto this runtime instance.
+    /// </summary>
+    public void ApplyRarityScaling(LootRarity targetRarity)
+    {
+        ScaledStats stats = GetScaledStats(targetRarity);
+        rarity = targetRarity;
+        damage = stats.damage;
+        fireRate = stats.fireRate;
+        magazineSize = stats.magazineSize;
+        bulletRange = stats.bulletRange;
+        bulletSpeed = stats.bulletSpeed;
+        reloadTime = stats.reloadTime;
+        bulletSpread = stats.bulletSpread;
+        rarityScalingApplied = true;
     }
 }

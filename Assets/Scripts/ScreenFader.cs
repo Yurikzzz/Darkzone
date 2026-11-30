@@ -81,10 +81,12 @@ public class ScreenFader : MonoBehaviour
         float timer = 0f;
         while (timer < fadeDuration)
         {
+            if (blackscreenObj == null || blackscreenGroup == null) yield break;
             timer += Time.deltaTime;
             blackscreenGroup.alpha = Mathf.Clamp01(timer / fadeDuration);
             yield return null;
         }
+        if (blackscreenObj == null || blackscreenGroup == null) yield break;
         blackscreenGroup.alpha = 1f;
 
         // Perform the teleport / logic
@@ -97,10 +99,12 @@ public class ScreenFader : MonoBehaviour
         timer = 0f;
         while (timer < fadeDuration)
         {
+            if (blackscreenObj == null || blackscreenGroup == null) yield break;
             timer += Time.deltaTime;
             blackscreenGroup.alpha = 1f - Mathf.Clamp01(timer / fadeDuration);
             yield return null;
         }
+        if (blackscreenObj == null || blackscreenGroup == null) yield break;
         blackscreenGroup.alpha = 0f;
         blackscreenObj.SetActive(false);
     }

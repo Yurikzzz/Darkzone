@@ -6,17 +6,6 @@ using TMPro;
 using Random = UnityEngine.Random;
 
 /// <summary>
-/// Rarity tiers for loot drops with standardized color coding.
-/// Blue = Common, Purple = Epic, Yellow = Legendary.
-/// </summary>
-public enum LootRarity
-{
-    Common,     // Blue
-    Epic,       // Purple
-    Legendary   // Yellow / Gold
-}
-
-/// <summary>
 /// Placed on chests and crates in the Darkzone.
 /// Requires the player to stand in range for a 3-second opening timer.
 /// On opening, pops up the dropped weapon with a rarity-colored glow,
@@ -384,8 +373,8 @@ public class LootChest : MonoBehaviour
             chestRenderer.color = openedChestColor;
         }
 
-        WeaponData loot = SelectRandomLoot();
         LootRarity rarity = DetermineRarity();
+        WeaponData loot = SelectRandomLoot(rarity);
         ConsumableData consumableLoot = SelectRandomConsumable();
 
         if (lootDropCoroutine != null)
@@ -413,7 +402,7 @@ public class LootChest : MonoBehaviour
         return null;
     }
 
-    private WeaponData SelectRandomLoot()
+    private WeaponData SelectRandomLoot(LootRarity rarity)
     {
         // Filter out pistol just in case
         List<WeaponData> validLoot = availableLoot.FindAll(w => w != null && !w.name.ToLower().Contains("pistol"));
@@ -428,7 +417,7 @@ public class LootChest : MonoBehaviour
         {
             int index = Random.Range(0, validLoot.Count);
             WeaponData template = validLoot[index];
-            return template != null ? template.CreateRuntimeInstance() : null;
+            return template != null ? template.CreateRuntimeInstance(rarity) : null;
         }
 
         return null;
@@ -439,32 +428,16 @@ public class LootChest : MonoBehaviour
         if (!randomizeRarity)
             return defaultRarity;
 
-        // Weighted roll: 50% Common (Blue), 35% Epic (Purple), 15% Legendary (Yellow)
-        float roll = Random.value;
-        if (roll < 0.50f)
-            return LootRarity.Common;
-        if (roll < 0.85f)
-            return LootRarity.Epic;
-        return LootRarity.Legendary;
+        return LootRarityUtility.RollChestRarity();
     }
 
     /// <summary>
     /// Color associated with each rarity tier.
-    /// Blue -> Common, Purple -> Epic, Yellow -> Legendary.
+    /// Common -> Silver/Grey, Uncommon -> Green, Epic -> Purple, Legendary -> Gold, Exotic -> Red.
     /// </summary>
     public static Color GetRarityColor(LootRarity rarity)
     {
-        switch (rarity)
-        {
-            case LootRarity.Common:
-                return new Color(0.22f, 0.60f, 1f, 1f);      // Vibrant Blue
-            case LootRarity.Epic:
-                return new Color(0.75f, 0.30f, 1f, 1f);      // Royal Purple
-            case LootRarity.Legendary:
-                return new Color(1f, 0.82f, 0.15f, 1f);      // Radiant Gold / Yellow
-            default:
-                return Color.white;
-        }
+        return LootRarityUtility.GetColor(rarity);
     }
 
     private IEnumerator AnimateLootDrop(WeaponData weapon, LootRarity rarity, ConsumableData consumable)

@@ -170,7 +170,10 @@ public class ShopStation : MonoBehaviour
         if (!inv.SpendCoins(totalCost))
             return false;
 
-        inv.AddPurchasedItem(listing.itemAsset, quantity);
+        if (listing.hasRarity)
+            inv.AddPurchasedItem(listing.itemAsset, listing.rarity, quantity);
+        else
+            inv.AddPurchasedItem(listing.itemAsset, quantity);
 
         if (!listing.IsUnlimited)
             listing.remainingStock = Mathf.Max(0, listing.remainingStock - quantity);

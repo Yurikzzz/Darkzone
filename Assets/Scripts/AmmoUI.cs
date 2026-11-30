@@ -119,7 +119,15 @@ public class AmmoUI : MonoBehaviour
         bool hasWeapon = weapon != null;
 
         if (activeAccentBar != null)
+        {
             activeAccentBar.SetActive(hasWeapon);
+            if (hasWeapon)
+            {
+                Image accentImg = activeAccentBar.GetComponent<Image>();
+                if (accentImg != null)
+                    accentImg.color = LootRarityUtility.GetColor(weapon.rarity);
+            }
+        }
 
         if (weaponIconImage != null)
         {
@@ -150,7 +158,9 @@ public class AmmoUI : MonoBehaviour
             {
                 string fireMode = weapon.isAutomatic ? "AUTO" : "SEMI";
                 string cal = string.IsNullOrEmpty(weapon.caliber) ? "9MM" : weapon.caliber.ToUpperInvariant();
-                weaponMetaText.text = $"{fireMode}  •  {cal}";
+                string rarityHex = ColorUtility.ToHtmlStringRGB(LootRarityUtility.GetColor(weapon.rarity));
+                string rarityName = LootRarityUtility.GetDisplayName(weapon.rarity);
+                weaponMetaText.text = $"<color=#{rarityHex}>{rarityName}</color>  •  {fireMode}  •  {cal}";
                 weaponMetaText.color = secondaryTextColor;
             }
             else

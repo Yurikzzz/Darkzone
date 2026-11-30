@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: SniperRifle
   m_EditorClassIdentifier: 
   weaponName: Sniper Rifle
+  rarity: 0
   isAutomatic: 0
   caliber: .308 WIN
   fireRate: 0.85
@@ -26,8 +27,8 @@ MonoBehaviour:
   weaponSprite: {fileID: -4500536837906181301, guid: 83c635b38bc09e241969353270177082, type: 3}
   firePointOffset: {x: 0.2, y: 0}
   bulletColor: {r: 1, g: 0.95979816, b: 0.1490196, a: 1}
-  trailWidth: 0.65
-  trailFadeTime: 0.25
+  trailWidth: 0.37
+  trailFadeTime: 0.151
   enableMuzzleFlash: 1
   muzzleFlashSize: 1.45
   muzzleFlashSparks: 10

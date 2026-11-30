@@ -57,6 +57,11 @@ public class PlayerInventory : MonoBehaviour
     [Min(0)]
     [SerializeField] private int coins = 0;
 
+    [Header("Debug")]
+    [Tooltip("If true, pressing P in-game grants debug coins.")]
+    [SerializeField] private bool enableDebugCoinHotkey = true;
+    [SerializeField] private int debugCoinAmount = 10000;
+
     private WeaponController weaponController;
     private PlayerActiveInventory activeInventory;
     private WeaponData cachedPistolTemplate;
@@ -307,6 +312,14 @@ public class PlayerInventory : MonoBehaviour
         SyncWithWeaponController();
     }
 
+    private void Update()
+    {
+        if (enableDebugCoinHotkey && Input.GetKeyDown(KeyCode.P))
+        {
+            AddCoins(debugCoinAmount);
+        }
+    }
+
     /// <summary>
     /// Synchronizes the player's 2 equipped weapons with the WeaponController.
     /// </summary>
@@ -460,7 +473,7 @@ public class PlayerInventory : MonoBehaviour
     {
         if (weapon == null) return;
 
-        WeaponData instance = EnsureRuntimeWeaponInstance(weapon, forceNewCopy: true);
+        WeaponData instance = EnsureRuntimeWeaponInstance(weapon, forceNewCopy: !weapon.isRuntimeInstance);
 
         if (primaryWeapon == null)
         {
@@ -995,14 +1008,14 @@ public class PlayerInventory : MonoBehaviour
             secondaryWeapon = null;
         }
 
-        // Ensure player respawns with at least a pistol
+        // Ensure player respawns with at least a Common starter pistol
         WeaponData starterPistol = ownedWeapons.Find(w => w != null && w.name.ToLower().Contains("pistol"));
         if (starterPistol == null)
         {
             WeaponData template = ResolveDefaultPistolTemplate();
             if (template != null)
             {
-                starterPistol = EnsureRuntimeWeaponInstance(template, forceNewCopy: true);
+                starterPistol = template.CreateRuntimeInstance(LootRarity.Common);
                 ownedWeapons.Add(starterPistol);
             }
         }
@@ -1028,7 +1041,28 @@ public class PlayerInventory : MonoBehaviour
 
         if (item is WeaponData weapon)
         {
-            AddPurchasedWeapon(weapon, quantity);
+            AddPurchasedWeapon(weapon, weapon.rarity, quantity);
+        }
+        else if (item is ConsumableData consumable)
+        {
+            AddPurchasedConsumable(consumable, quantity);
+        }
+        else
+        {
+            AddPurchasedEquipment(item, quantity);
+        }
+    }
+
+    /// <summary>
+    /// Grants a purchased item with an explicitly rolled rarity tier.
+    /// </summary>
+    public void AddPurchasedItem(ScriptableObject item, LootRarity rarity, int quantity = 1)
+    {
+        if (item == null || quantity <= 0) return;
+
+        if (item is WeaponData weapon)
+        {
+            AddPurchasedWeapon(weapon, rarity, quantity);
         }
         else if (item is ConsumableData consumable)
         {
@@ -1046,12 +1080,21 @@ public class PlayerInventory : MonoBehaviour
     /// </summary>
     public void AddPurchasedWeapon(WeaponData weapon, int quantity = 1)
     {
+        if (weapon == null) return;
+        AddPurchasedWeapon(weapon, weapon.rarity, quantity);
+    }
+
+    /// <summary>
+    /// Grants purchased weapon(s) scaled to the specified rarity tier.
+    /// </summary>
+    public void AddPurchasedWeapon(WeaponData weapon, LootRarity rarity, int quantity = 1)
+    {
         if (weapon == null || quantity <= 0) return;
 
         bool equippedChanged = false;
         for (int i = 0; i < quantity; i++)
         {
-            WeaponData instance = EnsureRuntimeWeaponInstance(weapon, forceNewCopy: true);
+            WeaponData instance = weapon.CreateRuntimeInstance(rarity);
             ownedWeapons.Add(instance);
 
             if (primaryWeapon == null)

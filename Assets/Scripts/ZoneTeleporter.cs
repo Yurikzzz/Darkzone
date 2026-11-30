@@ -34,6 +34,7 @@ public class ZoneTeleporter : MonoBehaviour
     [SerializeField] private float evacDuration = 15f;
 
     private bool playerInRange;
+    private bool isTeleporting;
     private EvacTimerUI evacTimer;
     private InteractionPromptUI prompt;
 
@@ -163,8 +164,12 @@ public class ZoneTeleporter : MonoBehaviour
 
     private System.Collections.IEnumerator TeleportSequence()
     {
+        if (isTeleporting) yield break;
+
         GameObject player = GameObject.FindWithTag("Player");
-        if (player == null) yield break;
+        if (player == null || destination == null) yield break;
+
+        isTeleporting = true;
 
         // Ensure ScreenFader exists
         if (ScreenFader.Instance == null)
@@ -180,6 +185,9 @@ public class ZoneTeleporter : MonoBehaviour
         yield return ScreenFader.Instance.StartCoroutine(
             ScreenFader.Instance.DoFadeSequence(0.25f, 1f, () =>
             {
+                if (this == null || player == null || destination == null)
+                    return;
+
                 // Execute the actual teleport while the screen is black
                 player.transform.position = destination.position;
 
@@ -206,6 +214,8 @@ public class ZoneTeleporter : MonoBehaviour
 
         if (movement != null)
             movement.CanMove = true; // Restore movement
+
+        isTeleporting = false;
     }
 
     /// <summary>
