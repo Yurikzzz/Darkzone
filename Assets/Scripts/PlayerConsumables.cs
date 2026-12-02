@@ -40,7 +40,8 @@ public class PlayerConsumables : MonoBehaviour
         // Don't allow using consumables if inventory is null, a menu is open, or player is dead
         if (playerHealth != null && !playerHealth.IsAlive) return;
         if ((LoadoutUI.Instance != null && LoadoutUI.Instance.IsOpen) ||
-            (ShopUI.Instance != null && ShopUI.Instance.IsOpen))
+            (ShopUI.Instance != null && ShopUI.Instance.IsOpen) ||
+            (ZoneSelectorUI.Instance != null && ZoneSelectorUI.Instance.IsOpen))
             return;
 
         // Check slots 1-4 (indices 0-3)

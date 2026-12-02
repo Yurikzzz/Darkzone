@@ -34,6 +34,10 @@ public class EnemySpawner : MonoBehaviour
     [Tooltip("Radius around the spawner center where enemies can be placed when spawned.")]
     [SerializeField] private float spawnRadius = 1f;
 
+    [Header("Zone Scaling")]
+    [Tooltip("Optional zone override. If unassigned, uses DarkzoneManager.Instance.CurrentZone.")]
+    [SerializeField] private ZoneData zoneOverride;
+
     private Transform player;
     private float spawnTimer;
     private readonly List<GameObject> activeEnemies = new List<GameObject>();
@@ -216,7 +220,33 @@ public class EnemySpawner : MonoBehaviour
         GameObject spawned = Instantiate(source, spawnPos, Quaternion.identity);
         spawned.name = baseName;
         spawned.SetActive(true);
+        ApplyZoneScaling(spawned);
         activeEnemies.Add(spawned);
+    }
+
+    private void ApplyZoneScaling(GameObject enemyObj)
+    {
+        ZoneData zone = zoneOverride != null
+            ? zoneOverride
+            : (DarkzoneManager.Instance != null ? DarkzoneManager.Instance.CurrentZone : null);
+
+        if (zone == null || enemyObj == null) return;
+
+        Enemy enemy = enemyObj.GetComponent<Enemy>();
+        if (enemy != null)
+            enemy.ApplyHealthMultiplier(zone.healthMultiplier);
+
+        EnemyAttack attack = enemyObj.GetComponent<EnemyAttack>();
+        if (attack != null)
+            attack.ApplyDamageMultiplier(zone.damageMultiplier);
+
+        EnemyMovement movement = enemyObj.GetComponent<EnemyMovement>();
+        if (movement != null)
+            movement.ApplySpeedMultiplier(zone.speedMultiplier);
+
+        EnemyLootDropper dropper = enemyObj.GetComponent<EnemyLootDropper>();
+        if (dropper != null)
+            dropper.ApplyDropScaling(zone.coinValueMultiplier, zone.consumableDropChanceBonus);
     }
 
     private void OnDrawGizmos()

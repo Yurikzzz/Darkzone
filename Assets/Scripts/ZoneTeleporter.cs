@@ -20,11 +20,24 @@ public class ZoneTeleporter : MonoBehaviour
         ExitZone
     }
 
+    [System.Serializable]
+    public class ZoneDestinationEntry
+    {
+        [Tooltip("ZoneData asset describing this sector's scaling, loot weights, and lock state.")]
+        public ZoneData zoneData;
+
+        [Tooltip("Spawn destination Transform inside this sector.")]
+        public Transform destination;
+    }
+
     [Header("Configuration")]
     [SerializeField] private TeleporterType type = TeleporterType.EnterZone;
 
-    [Tooltip("The Transform the player will be moved to on interaction.")]
+    [Tooltip("The Transform the player will be moved to on interaction (used by ExitZone or single-zone fallback).")]
     [SerializeField] private Transform destination;
+
+    [Tooltip("Configured zones shown in the Level Selector Menu when interacting with an EnterZone teleporter.")]
+    [SerializeField] private System.Collections.Generic.List<ZoneDestinationEntry> zoneEntries = new System.Collections.Generic.List<ZoneDestinationEntry>();
 
     [Tooltip("Key the player presses to interact.")]
     [SerializeField] private KeyCode interactKey = KeyCode.E;
@@ -37,6 +50,8 @@ public class ZoneTeleporter : MonoBehaviour
     private bool isTeleporting;
     private EvacTimerUI evacTimer;
     private InteractionPromptUI prompt;
+    private ZoneData pendingTargetZone;
+    private Transform pendingTargetDestination;
 
     // ────────────────────────────────────────────────────────────────────
 
@@ -45,7 +60,12 @@ public class ZoneTeleporter : MonoBehaviour
         if (prompt == null) return;
 
         if (type == TeleporterType.EnterZone)
-            prompt.SetPrompt(interactKey, "ENTER // ZONE", "DARKZONE");
+        {
+            if (zoneEntries != null && zoneEntries.Count > 0)
+                prompt.SetPrompt(interactKey, "SELECT // SECTOR", "DEPLOYMENT");
+            else
+                prompt.SetPrompt(interactKey, "ENTER // ZONE", "DARKZONE");
+        }
         else
             prompt.SetPrompt(interactKey, "EVACUATE // ZONE", "EVACUATION");
     }
@@ -98,6 +118,10 @@ public class ZoneTeleporter : MonoBehaviour
             if (evacTimer != null && evacTimer.IsRunning)
                 evacTimer.CancelTimer();
 
+            // Close sector selector if player walks away
+            if (ZoneSelectorUI.Instance != null && ZoneSelectorUI.Instance.IsOpen && ZoneSelectorUI.Instance.ActiveTeleporter == this)
+                ZoneSelectorUI.Instance.Close();
+
             if (prompt != null)
             {
                 prompt.SetSuppressed(false);
@@ -108,7 +132,14 @@ public class ZoneTeleporter : MonoBehaviour
 
     private void Update()
     {
-        if (!playerInRange) return;
+        bool anyMenuOpen = (LoadoutUI.Instance != null && LoadoutUI.Instance.IsOpen) ||
+                           (ShopUI.Instance != null && ShopUI.Instance.IsOpen) ||
+                           (ZoneSelectorUI.Instance != null && (ZoneSelectorUI.Instance.IsOpen || ZoneSelectorUI.Instance.WasClosedThisFrame));
+
+        if (prompt != null && (evacTimer == null || !evacTimer.IsRunning))
+            prompt.SetSuppressed(anyMenuOpen);
+
+        if (!playerInRange || anyMenuOpen) return;
         if (!Input.GetKeyDown(interactKey)) return;
 
         // If an evac timer is already counting down, ignore additional presses
@@ -120,10 +151,29 @@ public class ZoneTeleporter : MonoBehaviour
             prompt.SetSuppressed(true);
             evacTimer.StartTimer();
         }
+        else if (type == TeleporterType.EnterZone && zoneEntries != null && zoneEntries.Count > 0 && ZoneSelectorUI.Instance != null)
+        {
+            ZoneSelectorUI.Instance.Open(this, zoneEntries);
+        }
         else
         {
+            pendingTargetZone = null;
+            pendingTargetDestination = destination;
             Teleport();
         }
+    }
+
+    /// <summary>
+    /// Called by ZoneSelectorUI when the player confirms deployment to a selected sector.
+    /// </summary>
+    public void TeleportToZone(ZoneData zone, Transform targetDestination)
+    {
+        if (zone != null && !zone.IsUnlocked) return;
+        if (targetDestination == null) return;
+
+        pendingTargetZone = zone;
+        pendingTargetDestination = targetDestination;
+        Teleport();
     }
 
     // ── Timer callback ─────────────────────────────────────────────────
@@ -152,7 +202,11 @@ public class ZoneTeleporter : MonoBehaviour
 
         // Only teleport if the player is still in range and alive
         if (playerInRange)
+        {
+            pendingTargetZone = null;
+            pendingTargetDestination = destination;
             StartCoroutine(TeleportSequence());
+        }
     }
 
     // ── Teleportation ──────────────────────────────────────────────────
@@ -167,8 +221,10 @@ public class ZoneTeleporter : MonoBehaviour
         if (isTeleporting) yield break;
 
         GameObject player = GameObject.FindWithTag("Player");
-        if (player == null || destination == null) yield break;
+        Transform targetDest = pendingTargetDestination != null ? pendingTargetDestination : destination;
+        if (player == null || targetDest == null) yield break;
 
+        ZoneData targetZone = pendingTargetZone;
         isTeleporting = true;
 
         // Ensure ScreenFader exists
@@ -185,11 +241,11 @@ public class ZoneTeleporter : MonoBehaviour
         yield return ScreenFader.Instance.StartCoroutine(
             ScreenFader.Instance.DoFadeSequence(0.25f, 1f, () =>
             {
-                if (this == null || player == null || destination == null)
+                if (this == null || player == null || targetDest == null)
                     return;
 
                 // Execute the actual teleport while the screen is black
-                player.transform.position = destination.position;
+                player.transform.position = targetDest.position;
 
                 Rigidbody2D rb = player.GetComponent<Rigidbody2D>();
                 if (rb != null)
@@ -198,7 +254,7 @@ public class ZoneTeleporter : MonoBehaviour
                 if (DarkzoneManager.Instance != null)
                 {
                     if (type == TeleporterType.EnterZone)
-                        DarkzoneManager.Instance.EnterZone();
+                        DarkzoneManager.Instance.EnterZone(targetZone);
                     else
                         DarkzoneManager.Instance.LeaveZone();
                 }

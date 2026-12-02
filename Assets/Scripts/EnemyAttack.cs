@@ -116,6 +116,14 @@ public class EnemyAttack : MonoBehaviour
     }
 
     /// <summary>
+    /// Scales the enemy's attack damage by the given zone multiplier.
+    /// </summary>
+    public void ApplyDamageMultiplier(float multiplier)
+    {
+        attackDamage = Mathf.Max(1f, attackDamage * Mathf.Max(0.1f, multiplier));
+    }
+
+    /// <summary>
     /// Immediately interrupts and cancels an ongoing attack wind-up.
     /// </summary>
     public void CancelAttack()

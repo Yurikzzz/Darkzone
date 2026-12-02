@@ -73,6 +73,8 @@ public class PlayerInventory : MonoBehaviour
     public WeaponData SecondaryWeapon => secondaryWeapon;
     public ScriptableObject EquippedVest => equippedVest;
     public ScriptableObject EquippedMask => equippedMask;
+    public EquipmentData EquippedVestData => equippedVest as EquipmentData;
+    public EquipmentData EquippedMaskData => equippedMask as EquipmentData;
     public int ConsumableSlotCount => consumableSlotCount;
     public PlayerActiveInventory ActiveInventory => activeInventory;
     public IReadOnlyList<ConsumableStack> StashedConsumables => stashedConsumables;
@@ -288,6 +290,13 @@ public class PlayerInventory : MonoBehaviour
         return consumable.CreateRuntimeInstance();
     }
 
+    private static EquipmentData EnsureRuntimeEquipmentInstance(EquipmentData equipment, bool forceNewCopy)
+    {
+        if (equipment == null) return null;
+        if (!forceNewCopy && equipment.isRuntimeInstance) return equipment;
+        return equipment.CreateRuntimeInstance();
+    }
+
     private static ScriptableObject EnsureRuntimeScriptableInstance(ScriptableObject item, bool forceNewCopy)
     {
         if (item == null) return null;
@@ -295,6 +304,8 @@ public class PlayerInventory : MonoBehaviour
             return EnsureRuntimeConsumableInstance(cd, forceNewCopy);
         if (item is WeaponData wd)
             return EnsureRuntimeWeaponInstance(wd, forceNewCopy);
+        if (item is EquipmentData eq)
+            return EnsureRuntimeEquipmentInstance(eq, forceNewCopy);
 
         ScriptableObject clone = Instantiate(item);
         clone.name = item.name;
@@ -309,7 +320,40 @@ public class PlayerInventory : MonoBehaviour
             primaryWeapon = ownedWeapons.Find(w => w != null && w.name.ToLower().Contains("pistol")) ?? ownedWeapons[0];
         }
 
+        EnsureStarterClass1Mask();
         SyncWithWeaponController();
+    }
+
+    private void EnsureStarterClass1Mask()
+    {
+        if (equippedMask != null) return;
+
+        for (int i = 0; i < ownedEquipment.Count; i++)
+        {
+            if (ownedEquipment[i] is EquipmentData existingMask && existingMask.slotType == EquipmentSlotType.Mask)
+                return;
+        }
+
+        EquipmentData[] allEquipment = Resources.LoadAll<EquipmentData>("Equipment");
+        EquipmentData class1Mask = null;
+        for (int i = 0; i < allEquipment.Length; i++)
+        {
+            EquipmentData candidate = allEquipment[i];
+            if (candidate != null && !candidate.isRuntimeInstance &&
+                candidate.slotType == EquipmentSlotType.Mask && candidate.EffectiveProtectionClass == 1)
+            {
+                class1Mask = candidate;
+                break;
+            }
+        }
+
+        if (class1Mask != null)
+        {
+            EquipmentData instance = class1Mask.CreateRuntimeInstance();
+            ownedEquipment.Add(instance);
+            equippedMask = instance;
+            OnInventoryChanged?.Invoke();
+        }
     }
 
     private void Update()
@@ -542,31 +586,26 @@ public class PlayerInventory : MonoBehaviour
 
     /// <summary>
     /// Equips an equipment item into the specified equipment slot (Vest or Mask).
-    /// Swaps slots if already equipped in the other equipment slot.
+    /// Enforces matching slotType for EquipmentData items.
     /// </summary>
     public bool EquipEquipment(ScriptableObject item, EquipmentSlotType slotType)
     {
         if (item == null || item is WeaponData || item is ConsumableData)
             return false;
 
+        if (item is EquipmentData eqData && eqData.slotType != slotType)
+            return false;
+
         if (!ownedEquipment.Contains(item))
         {
-            item = EnsureRuntimeScriptableInstance(item, forceNewCopy: true);
+            item = EnsureRuntimeScriptableInstance(item, forceNewCopy: false);
             ownedEquipment.Add(item);
         }
 
         if (slotType == EquipmentSlotType.Vest)
-        {
-            if (equippedMask == item)
-                equippedMask = equippedVest;
             equippedVest = item;
-        }
         else
-        {
-            if (equippedVest == item)
-                equippedVest = equippedMask;
             equippedMask = item;
-        }
 
         OnInventoryChanged?.Invoke();
         return true;
@@ -610,6 +649,37 @@ public class PlayerInventory : MonoBehaviour
         ScriptableObject instance = EnsureRuntimeScriptableInstance(equipment, forceNewCopy: true);
         ownedEquipment.Add(instance);
         OnInventoryChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Handles equipment looted inside the Darkzone:
+    /// Equips directly into the matching Vest or Mask slot if empty,
+    /// otherwise stores it in the player's Darkzone backpack until evac.
+    /// </summary>
+    public void AddLootedEquipment(EquipmentData equipment)
+    {
+        if (equipment == null) return;
+
+        EquipmentData instance = EnsureRuntimeEquipmentInstance(equipment, forceNewCopy: !equipment.isRuntimeInstance);
+
+        if (instance.slotType == EquipmentSlotType.Vest && equippedVest == null)
+        {
+            equippedVest = instance;
+            OnInventoryChanged?.Invoke();
+        }
+        else if (instance.slotType == EquipmentSlotType.Mask && equippedMask == null)
+        {
+            equippedMask = instance;
+            OnInventoryChanged?.Invoke();
+        }
+        else if (activeInventory != null)
+        {
+            activeInventory.AddEquipmentToBackpack(instance);
+        }
+        else
+        {
+            AddOwnedEquipment(instance);
+        }
     }
 
     /// <summary>
@@ -984,13 +1054,28 @@ public class PlayerInventory : MonoBehaviour
                 ownedWeapons.Add(w);
         }
 
+        // 4. Register equipped equipment and deposit backpack equipment to Stash
+        if (equippedVest != null && !ownedEquipment.Contains(equippedVest))
+            ownedEquipment.Add(equippedVest);
+
+        if (equippedMask != null && !ownedEquipment.Contains(equippedMask))
+            ownedEquipment.Add(equippedMask);
+
+        var bagEquipment = activeInventory.BackpackEquipment;
+        for (int i = 0; i < bagEquipment.Count; i++)
+        {
+            EquipmentData eq = bagEquipment[i];
+            if (eq != null && !ownedEquipment.Contains(eq))
+                ownedEquipment.Add(eq);
+        }
+
         activeInventory.ClearBackpackInternal();
         activeInventory.NotifyChanged();
     }
 
     /// <summary>
     /// Called on player death:
-    /// Loses the entire backpack, all held weapons (Primary & Secondary), and all equipped consumables.
+    /// Loses the entire backpack, all held weapons (Primary & Secondary), equipped Vest & Mask, and all equipped consumables.
     /// Grants/equips a pistol so the player always respawns with at least a pistol.
     /// Items kept safely in Stash remain untouched.
     /// </summary>
@@ -1006,6 +1091,18 @@ public class PlayerInventory : MonoBehaviour
         {
             ownedWeapons.Remove(secondaryWeapon);
             secondaryWeapon = null;
+        }
+
+        if (equippedVest != null)
+        {
+            ownedEquipment.Remove(equippedVest);
+            equippedVest = null;
+        }
+
+        if (equippedMask != null)
+        {
+            ownedEquipment.Remove(equippedMask);
+            equippedMask = null;
         }
 
         // Ensure player respawns with at least a Common starter pistol
@@ -1194,7 +1291,7 @@ public class PlayerInventory : MonoBehaviour
     }
 
     /// <summary>
-    /// Grants purchased equipment piece(s). Equips into empty Vest/Mask slots if available;
+    /// Grants purchased equipment piece(s). Equips into matching empty Vest/Mask slot if available;
     /// otherwise stores in ownedEquipment stash.
     /// </summary>
     public void AddPurchasedEquipment(ScriptableObject equipment, int quantity = 1)
@@ -1207,10 +1304,20 @@ public class PlayerInventory : MonoBehaviour
             ScriptableObject instance = EnsureRuntimeScriptableInstance(equipment, forceNewCopy: true);
             ownedEquipment.Add(instance);
 
-            if (equippedVest == null)
-                equippedVest = instance;
-            else if (equippedMask == null)
-                equippedMask = instance;
+            if (instance is EquipmentData eq)
+            {
+                if (eq.slotType == EquipmentSlotType.Vest && equippedVest == null)
+                    equippedVest = instance;
+                else if (eq.slotType == EquipmentSlotType.Mask && equippedMask == null)
+                    equippedMask = instance;
+            }
+            else
+            {
+                if (equippedVest == null)
+                    equippedVest = instance;
+                else if (equippedMask == null)
+                    equippedMask = instance;
+            }
         }
 
         OnInventoryChanged?.Invoke();

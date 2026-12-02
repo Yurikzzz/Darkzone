@@ -121,7 +121,8 @@ public class EvacTimerUI : MonoBehaviour
             return;
 
         bool menuOpen = (LoadoutUI.Instance != null && LoadoutUI.Instance.IsOpen) ||
-                        (ShopUI.Instance != null && ShopUI.Instance.IsOpen);
+                        (ShopUI.Instance != null && ShopUI.Instance.IsOpen) ||
+                        (ZoneSelectorUI.Instance != null && ZoneSelectorUI.Instance.IsOpen);
         if (allowEscapeCancel && !menuOpen && Input.GetKeyDown(KeyCode.Escape))
         {
             CancelTimer();

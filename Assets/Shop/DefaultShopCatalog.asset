@@ -20,8 +20,8 @@ MonoBehaviour:
     maxListings: 4
     allowDuplicates: 0
   - category: 1
-    minListings: 0
-    maxListings: 0
+    minListings: 3
+    maxListings: 4
     allowDuplicates: 0
   - category: 2
     minListings: 2
@@ -110,5 +110,113 @@ MonoBehaviour:
     maxStock: 5
     unlimitedStock: 0
     categoryTagOverride: ORDNANCE // HE
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: d22df18dce8852549b2ca3964f0c11c6, type: 2}
+    category: 1
+    basePrice: 0
+    priceVariance: 0
+    spawnWeight: 1
+    alwaysIncluded: 1
+    minStock: 1
+    maxStock: 1
+    unlimitedStock: 1
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: dd9553b0d5b05f744bf57630452d20db, type: 2}
+    category: 1
+    basePrice: 250
+    priceVariance: 0.05
+    spawnWeight: 1.4
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 2
+    unlimitedStock: 0
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: 625d98c12ef23c1489a01c85b60eb7d4, type: 2}
+    category: 1
+    basePrice: 550
+    priceVariance: 0.05
+    spawnWeight: 1.2
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 2
+    unlimitedStock: 0
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: a2551d87af2f37746a418ecce2de5644, type: 2}
+    category: 1
+    basePrice: 1200
+    priceVariance: 0.05
+    spawnWeight: 0.9
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 1
+    unlimitedStock: 0
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: 3d6c030be69f52240bfb836e92458457, type: 2}
+    category: 1
+    basePrice: 2400
+    priceVariance: 0.05
+    spawnWeight: 0.5
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 1
+    unlimitedStock: 0
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: a329870d06f5a3e4da8fa4fd0b2b099e, type: 2}
+    category: 1
+    basePrice: 4500
+    priceVariance: 0.05
+    spawnWeight: 0.25
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 1
+    unlimitedStock: 0
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: 8b2f49f7da17f8641881af2b6295a658, type: 2}
+    category: 1
+    basePrice: 900
+    priceVariance: 0.05
+    spawnWeight: 1
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 1
+    unlimitedStock: 0
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: 8639c2392836c054b926481b93f5cc5d, type: 2}
+    category: 1
+    basePrice: 2000
+    priceVariance: 0.05
+    spawnWeight: 0.6
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 1
+    unlimitedStock: 0
+    categoryTagOverride: 
+    metaOverride: 
+    iconOverride: {fileID: 0}
+  - itemAsset: {fileID: 11400000, guid: 1423f84ccd72a0440a54c57d960fc262, type: 2}
+    category: 1
+    basePrice: 3800
+    priceVariance: 0.05
+    spawnWeight: 0.3
+    alwaysIncluded: 0
+    minStock: 1
+    maxStock: 1
+    unlimitedStock: 0
+    categoryTagOverride: 
     metaOverride: 
     iconOverride: {fileID: 0}

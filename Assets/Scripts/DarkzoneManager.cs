@@ -14,8 +14,14 @@ public class DarkzoneManager : MonoBehaviour
     [Tooltip("The root DARKZONE GameObject that contains all zone content.")]
     [SerializeField] private GameObject darkzoneRoot;
 
+    [Tooltip("Fallback ZoneData used if EnterZone is called without an explicit zone.")]
+    [SerializeField] private ZoneData defaultZone;
+
     /// <summary>True while the player is inside the Darkzone.</summary>
     public bool IsPlayerInZone { get; private set; }
+
+    /// <summary>The currently active ZoneData while inside a Darkzone, or null in the safezone.</summary>
+    public ZoneData CurrentZone { get; private set; }
 
     /// <summary>Number of completed Darkzone runs (evacuations or deaths) in this session.</summary>
     public int CompletedRuns => completedRuns;
@@ -30,6 +36,9 @@ public class DarkzoneManager : MonoBehaviour
 
     /// <summary>Fired when the player leaves the Darkzone (evac or death).</summary>
     public event Action OnPlayerLeftZone;
+
+    /// <summary>Fired when the active zone changes (passes the active ZoneData, or null on leave).</summary>
+    public event Action<ZoneData> OnZoneChanged;
 
     /// <summary>Fired when a Darkzone run ends (passes total completed runs).</summary>
     public event Action<int> OnRunCompleted;
@@ -49,11 +58,13 @@ public class DarkzoneManager : MonoBehaviour
     /// <summary>
     /// Called by ZoneTeleporter when the player uses the zone entrance.
     /// </summary>
-    public void EnterZone()
+    public void EnterZone(ZoneData zone = null)
     {
         if (IsPlayerInZone) return;
 
+        CurrentZone = zone != null ? zone : defaultZone;
         IsPlayerInZone = true;
+        OnZoneChanged?.Invoke(CurrentZone);
         OnPlayerEnteredZone?.Invoke();
     }
 
@@ -94,6 +105,7 @@ public class DarkzoneManager : MonoBehaviour
     {
         bool wasInZone = IsPlayerInZone;
         IsPlayerInZone = false;
+        CurrentZone = null;
 
         // 1. Reset all EnemySpawners in the scene
         EnemySpawner[] spawners = FindObjectsByType<EnemySpawner>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -158,6 +170,7 @@ public class DarkzoneManager : MonoBehaviour
                 chest.ResetChest();
         }
 
+        OnZoneChanged?.Invoke(null);
         OnPlayerLeftZone?.Invoke();
         if (wasInZone)
         {

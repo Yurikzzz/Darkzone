@@ -38,6 +38,16 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     {
         if (!IsAlive || damage <= 0f) return;
 
+        EquipmentData equippedVest = PlayerInventory.Instance != null
+            ? PlayerInventory.Instance.EquippedVest as EquipmentData
+            : null;
+        if (equippedVest != null && equippedVest.slotType == EquipmentSlotType.Vest)
+        {
+            damage *= 1f - equippedVest.DamageReductionFraction;
+        }
+
+        if (damage <= 0f) return;
+
         currentHealth -= damage;
         currentHealth = Mathf.Max(0f, currentHealth);
         OnHealthChanged?.Invoke(currentHealth, maxHealth);

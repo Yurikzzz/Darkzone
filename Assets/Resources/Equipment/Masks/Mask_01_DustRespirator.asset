@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed792dc6e4a5dd4478ecb644ea94ddde, type: 3}
+  m_Name: Mask_01_DustRespirator
+  m_EditorClassIdentifier: 
+  equipmentName: Dust Respirator
+  slotType: 1
+  rarity: 0
+  description: Standard-issue particulate respirator rated for Sector 01 clearance.
+  icon: {fileID: -4938179697518625503, guid: fb9f8e267654d724f9631dbf233b3f75, type: 3}
+  armorPercent: 0
+  protectionClass: 1

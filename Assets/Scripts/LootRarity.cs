@@ -99,12 +99,47 @@ public static class LootRarityUtility
     /// </summary>
     public static LootRarity RollChestRarity()
     {
+        return RollChestRarity(42f, 30f, 17f, 8f, 3f);
+    }
+
+    /// <summary>
+    /// Rolls a weighted rarity using custom per-tier weights.
+    /// Falls back to default weights if total weight is non-positive.
+    /// </summary>
+    public static LootRarity RollChestRarity(
+        float commonWeight, float uncommonWeight, float epicWeight, float legendaryWeight, float exoticWeight)
+    {
+        float[] probs = GetNormalizedWeights(commonWeight, uncommonWeight, epicWeight, legendaryWeight, exoticWeight);
         float roll = Random.value;
-        if (roll < 0.42f) return LootRarity.Common;
-        if (roll < 0.72f) return LootRarity.Uncommon;
-        if (roll < 0.89f) return LootRarity.Epic;
-        if (roll < 0.97f) return LootRarity.Legendary;
+        float cumulative = 0f;
+
+        for (int i = 0; i < TierCount; i++)
+        {
+            cumulative += probs[i];
+            if (roll < cumulative)
+                return (LootRarity)i;
+        }
+
         return LootRarity.Exotic;
+    }
+
+    /// <summary>
+    /// Normalizes 5 rarity weights into 0..1 probabilities for [Common, Uncommon, Epic, Legendary, Exotic].
+    /// </summary>
+    public static float[] GetNormalizedWeights(
+        float commonWeight, float uncommonWeight, float epicWeight, float legendaryWeight, float exoticWeight)
+    {
+        float c = Mathf.Max(0f, commonWeight);
+        float u = Mathf.Max(0f, uncommonWeight);
+        float e = Mathf.Max(0f, epicWeight);
+        float l = Mathf.Max(0f, legendaryWeight);
+        float x = Mathf.Max(0f, exoticWeight);
+        float total = c + u + e + l + x;
+
+        if (total <= 0.0001f)
+            return new float[] { 0.42f, 0.30f, 0.17f, 0.08f, 0.03f };
+
+        return new float[] { c / total, u / total, e / total, l / total, x / total };
     }
 
     /// <summary>

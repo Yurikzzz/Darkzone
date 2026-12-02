@@ -50,6 +50,15 @@ public class EnemyLootDropper : MonoBehaviour
 
     public List<ConsumableData> DropPool => dropPool;
 
+    /// <summary>
+    /// Scales coin value and consumable drop chance for higher-tier zones.
+    /// </summary>
+    public void ApplyDropScaling(float coinValueMultiplier, float consumableDropChanceBonus)
+    {
+        coinValue = Mathf.Max(1, Mathf.RoundToInt(coinValue * Mathf.Max(0.1f, coinValueMultiplier)));
+        dropChance = Mathf.Clamp01(dropChance + consumableDropChanceBonus);
+    }
+
     private void Awake()
     {
         enemy = GetComponent<Enemy>();

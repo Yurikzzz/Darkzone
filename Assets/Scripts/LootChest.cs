@@ -37,9 +37,23 @@ public class LootChest : MonoBehaviour
     [Tooltip("Whether to randomly select rarity from loot pool.")]
     [SerializeField] private bool randomizeRarity = true;
 
+    [Tooltip("Optional zone override for rarity weights. Defaults to DarkzoneManager.Instance.CurrentZone.")]
+    [SerializeField] private ZoneData zoneOverride;
+
     [Header("Loot Pool")]
     [Tooltip("Weapons that can drop from this chest. Excludes pistol by default.")]
     [SerializeField] private List<WeaponData> availableLoot = new List<WeaponData>();
+
+    [Header("Equipment Loot Pool")]
+    [Tooltip("Whether this chest also rolls for a Vest or Mask alongside the weapon.")]
+    [SerializeField] private bool dropEquipment = true;
+
+    [Tooltip("Vests and Masks that can drop from this chest.")]
+    [SerializeField] private List<EquipmentData> availableEquipment = new List<EquipmentData>();
+
+    [Range(0f, 1f)]
+    [Tooltip("Chance that a Vest or Mask drops alongside the weapon when the chest opens.")]
+    [SerializeField] private float equipmentDropChance = 0.45f;
 
     [Header("Consumables Loot Pool")]
     [Tooltip("Whether this chest also drops a consumable alongside the weapon.")]
@@ -61,6 +75,9 @@ public class LootChest : MonoBehaviour
 
     [Tooltip("Scale applied to the dropped weapon icon.")]
     [SerializeField] private float weaponIconScale = 1.15f;
+
+    [Tooltip("Scale applied to the dropped equipment icon.")]
+    [SerializeField] private float equipmentIconScale = 1.0f;
 
     [Tooltip("Scale applied to the dropped consumable icon.")]
     [SerializeField] private float consumableIconScale = 0.9f;
@@ -91,6 +108,7 @@ public class LootChest : MonoBehaviour
     private SpriteRenderer chestRenderer;
     private Color originalChestColor = Color.white;
     private GameObject activePopupObj;
+    private GameObject activeEquipmentPopupObj;
     private GameObject activeConsumablePopupObj;
     private Coroutine lootDropCoroutine;
     private static Sprite radialGlowSprite;
@@ -154,6 +172,12 @@ public class LootChest : MonoBehaviour
             LoadDefaultLootPool();
         }
 
+        // Auto-populate available equipment pool if empty
+        if (availableEquipment == null || availableEquipment.Count == 0)
+        {
+            LoadDefaultEquipmentPool();
+        }
+
         // Auto-populate available consumables pool if empty
         if (availableConsumables == null || availableConsumables.Count == 0)
         {
@@ -193,6 +217,11 @@ public class LootChest : MonoBehaviour
             Destroy(activePopupObj);
         }
 
+        if (activeEquipmentPopupObj != null)
+        {
+            Destroy(activeEquipmentPopupObj);
+        }
+
         if (activeConsumablePopupObj != null)
         {
             Destroy(activeConsumablePopupObj);
@@ -222,6 +251,25 @@ public class LootChest : MonoBehaviour
             {
                 availableConsumables.Add(c);
             }
+        }
+    }
+
+    private void LoadDefaultEquipmentPool()
+    {
+        availableEquipment = new List<EquipmentData>();
+
+        EquipmentData[] resourceEquipment = Resources.LoadAll<EquipmentData>("Equipment");
+        foreach (var eq in resourceEquipment)
+        {
+            if (eq != null && !eq.isRuntimeInstance && !availableEquipment.Contains(eq))
+                availableEquipment.Add(eq);
+        }
+
+        EquipmentData[] allEquipment = Resources.FindObjectsOfTypeAll<EquipmentData>();
+        foreach (var eq in allEquipment)
+        {
+            if (eq != null && !eq.isRuntimeInstance && !availableEquipment.Contains(eq))
+                availableEquipment.Add(eq);
         }
     }
 
@@ -375,16 +423,50 @@ public class LootChest : MonoBehaviour
 
         LootRarity rarity = DetermineRarity();
         WeaponData loot = SelectRandomLoot(rarity);
+        EquipmentData equipmentLoot = SelectRandomEquipment(rarity);
         ConsumableData consumableLoot = SelectRandomConsumable();
 
         if (lootDropCoroutine != null)
             StopCoroutine(lootDropCoroutine);
-        lootDropCoroutine = StartCoroutine(AnimateLootDrop(loot, rarity, consumableLoot));
+        lootDropCoroutine = StartCoroutine(AnimateLootDrop(loot, rarity, equipmentLoot, consumableLoot));
+    }
+
+    private EquipmentData SelectRandomEquipment(LootRarity rarity)
+    {
+        ZoneData activeZone = ResolveZoneData();
+        float effectiveDropChance = (activeZone != null && activeZone.chestEquipmentDropChanceOverride >= 0f)
+            ? activeZone.chestEquipmentDropChanceOverride
+            : equipmentDropChance;
+
+        if (!dropEquipment || Random.value > effectiveDropChance)
+            return null;
+
+        if (availableEquipment == null || availableEquipment.Count == 0)
+            LoadDefaultEquipmentPool();
+
+        if (availableEquipment == null || availableEquipment.Count == 0)
+            return null;
+
+        List<EquipmentData> matchingTier = availableEquipment.FindAll(e => e != null && e.rarity == rarity);
+        List<EquipmentData> pool = matchingTier.Count > 0
+            ? matchingTier
+            : availableEquipment.FindAll(e => e != null);
+
+        if (pool.Count == 0)
+            return null;
+
+        EquipmentData template = pool[Random.Range(0, pool.Count)];
+        return template != null ? template.CreateRuntimeInstance() : null;
     }
 
     private ConsumableData SelectRandomConsumable()
     {
-        if (!dropConsumables || Random.value > consumableDropChance)
+        ZoneData activeZone = ResolveZoneData();
+        float effectiveDropChance = (activeZone != null && activeZone.chestConsumableDropChanceOverride >= 0f)
+            ? activeZone.chestConsumableDropChanceOverride
+            : consumableDropChance;
+
+        if (!dropConsumables || Random.value > effectiveDropChance)
             return null;
 
         if (availableConsumables == null || availableConsumables.Count == 0)
@@ -423,10 +505,22 @@ public class LootChest : MonoBehaviour
         return null;
     }
 
+    private ZoneData ResolveZoneData()
+    {
+        if (zoneOverride != null)
+            return zoneOverride;
+
+        return DarkzoneManager.Instance != null ? DarkzoneManager.Instance.CurrentZone : null;
+    }
+
     private LootRarity DetermineRarity()
     {
         if (!randomizeRarity)
             return defaultRarity;
+
+        ZoneData activeZone = ResolveZoneData();
+        if (activeZone != null)
+            return activeZone.RollChestRarity();
 
         return LootRarityUtility.RollChestRarity();
     }
@@ -440,22 +534,45 @@ public class LootChest : MonoBehaviour
         return LootRarityUtility.GetColor(rarity);
     }
 
-    private IEnumerator AnimateLootDrop(WeaponData weapon, LootRarity rarity, ConsumableData consumable)
+    private IEnumerator AnimateLootDrop(WeaponData weapon, LootRarity rarity, EquipmentData equipment, ConsumableData consumable)
     {
         Color rarityColor = GetRarityColor(rarity);
 
         if (activePopupObj != null) Destroy(activePopupObj);
+        if (activeEquipmentPopupObj != null) Destroy(activeEquipmentPopupObj);
         if (activeConsumablePopupObj != null) Destroy(activeConsumablePopupObj);
 
         Vector3 startPos = transform.position;
         Vector3 weaponPeakPos = startPos + Vector3.up * popUpHeight;
+        Vector3 equipmentPeakPos = startPos + Vector3.up * popUpHeight;
         Vector3 consumablePeakPos = startPos + Vector3.up * (popUpHeight * 0.95f);
 
-        if (weapon != null && consumable != null)
+        int dropCount = (weapon != null ? 1 : 0) + (equipment != null ? 1 : 0) + (consumable != null ? 1 : 0);
+        if (dropCount == 2)
         {
             float halfSpacing = dualDropHorizontalSpacing * 0.5f;
-            weaponPeakPos += Vector3.left * halfSpacing;
-            consumablePeakPos += Vector3.right * halfSpacing;
+            if (weapon != null && equipment != null)
+            {
+                weaponPeakPos += Vector3.left * halfSpacing;
+                equipmentPeakPos += Vector3.right * halfSpacing;
+            }
+            else if (weapon != null && consumable != null)
+            {
+                weaponPeakPos += Vector3.left * halfSpacing;
+                consumablePeakPos += Vector3.right * halfSpacing;
+            }
+            else if (equipment != null && consumable != null)
+            {
+                equipmentPeakPos += Vector3.left * halfSpacing;
+                consumablePeakPos += Vector3.right * halfSpacing;
+            }
+        }
+        else if (dropCount == 3)
+        {
+            float spread = dualDropHorizontalSpacing * 0.85f;
+            weaponPeakPos += Vector3.left * spread;
+            // equipment stays centered
+            consumablePeakPos += Vector3.right * spread;
         }
 
         SpriteRenderer weaponGlowRenderer = null;
@@ -499,7 +616,48 @@ public class LootChest : MonoBehaviour
             labelTmp.sortingOrder = 33;
         }
 
-        // 2. Setup Consumable Popup (if present)
+        // 2. Setup Equipment Popup (if present)
+        SpriteRenderer equipmentGlowRenderer = null;
+        Color equipmentRarityColor = Color.white;
+        if (equipment != null)
+        {
+            equipmentRarityColor = GetRarityColor(equipment.rarity);
+            activeEquipmentPopupObj = new GameObject($"LootPopup_{equipment.equipmentName}");
+            activeEquipmentPopupObj.transform.position = startPos;
+
+            GameObject eqGlowObj = new GameObject("EquipmentRarityGlow");
+            eqGlowObj.transform.SetParent(activeEquipmentPopupObj.transform, false);
+            eqGlowObj.transform.localScale = new Vector3(1.8f, 1.8f, 1f);
+            equipmentGlowRenderer = eqGlowObj.AddComponent<SpriteRenderer>();
+            if (radialGlowSprite == null) radialGlowSprite = CreateRadialGlowSprite();
+            equipmentGlowRenderer.sprite = radialGlowSprite;
+            equipmentGlowRenderer.color = new Color(equipmentRarityColor.r, equipmentRarityColor.g, equipmentRarityColor.b, 0.85f);
+            equipmentGlowRenderer.sortingOrder = 30;
+
+            if (equipment.icon != null)
+            {
+                AttachRarityBorder(activeEquipmentPopupObj.transform, equipment.icon, equipmentRarityColor, equipmentIconScale * rarityBorderScale, rarityBorderOutlinePixels);
+
+                GameObject eqIconObj = new GameObject("EquipmentIcon");
+                eqIconObj.transform.SetParent(activeEquipmentPopupObj.transform, false);
+                eqIconObj.transform.localScale = new Vector3(equipmentIconScale, equipmentIconScale, 1f);
+                SpriteRenderer eqIconRenderer = eqIconObj.AddComponent<SpriteRenderer>();
+                eqIconRenderer.sprite = equipment.icon;
+                eqIconRenderer.sortingOrder = 32;
+            }
+
+            GameObject eqLabelObj = new GameObject("Label");
+            eqLabelObj.transform.SetParent(activeEquipmentPopupObj.transform, false);
+            eqLabelObj.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+            TextMeshPro eqLabelTmp = eqLabelObj.AddComponent<TextMeshPro>();
+            eqLabelTmp.text = $"<b>{equipment.equipmentName}</b>\n<size=75%><color=#{ColorUtility.ToHtmlStringRGB(equipmentRarityColor)}>[{equipment.rarity.ToString().ToUpper()}]</color></size>";
+            eqLabelTmp.fontSize = 2.6f;
+            eqLabelTmp.alignment = TextAlignmentOptions.Center;
+            eqLabelTmp.color = Color.white;
+            eqLabelTmp.sortingOrder = 33;
+        }
+
+        // 3. Setup Consumable Popup (if present)
         SpriteRenderer consumableGlowRenderer = null;
         if (consumable != null)
         {
@@ -549,6 +707,8 @@ public class LootChest : MonoBehaviour
 
             if (activePopupObj != null)
                 activePopupObj.transform.position = Vector3.Lerp(startPos, weaponPeakPos, smoothT);
+            if (activeEquipmentPopupObj != null)
+                activeEquipmentPopupObj.transform.position = Vector3.Lerp(startPos, equipmentPeakPos, smoothT);
             if (activeConsumablePopupObj != null)
                 activeConsumablePopupObj.transform.position = Vector3.Lerp(startPos, consumablePeakPos, smoothT);
 
@@ -563,6 +723,7 @@ public class LootChest : MonoBehaviour
 
             // Floating bob
             float bob = Mathf.Sin(elapsed * 5f) * 0.06f;
+            float eqBob = Mathf.Sin(elapsed * 5f + 0.6f) * 0.06f;
             float cBob = Mathf.Sin(elapsed * 5f + 1.2f) * 0.05f;
 
             if (activePopupObj != null)
@@ -572,6 +733,16 @@ public class LootChest : MonoBehaviour
                 {
                     float pulse = 0.65f + 0.35f * Mathf.Sin(elapsed * 7f);
                     weaponGlowRenderer.color = new Color(rarityColor.r, rarityColor.g, rarityColor.b, pulse);
+                }
+            }
+
+            if (activeEquipmentPopupObj != null)
+            {
+                activeEquipmentPopupObj.transform.position = equipmentPeakPos + Vector3.up * eqBob;
+                if (equipmentGlowRenderer != null)
+                {
+                    float pulse = 0.65f + 0.35f * Mathf.Sin(elapsed * 7f + 0.8f);
+                    equipmentGlowRenderer.color = new Color(equipmentRarityColor.r, equipmentRarityColor.g, equipmentRarityColor.b, pulse);
                 }
             }
 
@@ -590,6 +761,7 @@ public class LootChest : MonoBehaviour
 
         // --- Phase 3: Fly into Player (~0.45s) ---
         Vector3 flyStartWeapon = activePopupObj != null ? activePopupObj.transform.position : startPos;
+        Vector3 flyStartEquipment = activeEquipmentPopupObj != null ? activeEquipmentPopupObj.transform.position : startPos;
         Vector3 flyStartConsumable = activeConsumablePopupObj != null ? activeConsumablePopupObj.transform.position : startPos;
         elapsed = 0f;
         while (elapsed < flyDuration)
@@ -604,6 +776,12 @@ public class LootChest : MonoBehaviour
             {
                 activePopupObj.transform.position = Vector3.Lerp(flyStartWeapon, targetPlayerPos, curveT);
                 activePopupObj.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.4f, curveT);
+            }
+
+            if (activeEquipmentPopupObj != null)
+            {
+                activeEquipmentPopupObj.transform.position = Vector3.Lerp(flyStartEquipment, targetPlayerPos, curveT);
+                activeEquipmentPopupObj.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.4f, curveT);
             }
 
             if (activeConsumablePopupObj != null)
@@ -624,6 +802,12 @@ public class LootChest : MonoBehaviour
                 Debug.Log($"[LootChest] Looted {weapon.weaponName} ({rarity}) onto player/backpack!");
             }
 
+            if (equipment != null)
+            {
+                PlayerInventory.Instance.AddLootedEquipment(equipment);
+                Debug.Log($"[LootChest] Looted {equipment.equipmentName} ({equipment.rarity}) onto player/backpack!");
+            }
+
             if (consumable != null)
             {
                 PlayerInventory.Instance.AddConsumable(consumable);
@@ -635,6 +819,12 @@ public class LootChest : MonoBehaviour
         {
             Destroy(activePopupObj);
             activePopupObj = null;
+        }
+
+        if (activeEquipmentPopupObj != null)
+        {
+            Destroy(activeEquipmentPopupObj);
+            activeEquipmentPopupObj = null;
         }
 
         if (activeConsumablePopupObj != null)
@@ -664,6 +854,13 @@ public class LootChest : MonoBehaviour
             activePopupObj = null;
         }
 
+        if (activeEquipmentPopupObj != null)
+        {
+            if (Application.isPlaying) Destroy(activeEquipmentPopupObj);
+            else DestroyImmediate(activeEquipmentPopupObj);
+            activeEquipmentPopupObj = null;
+        }
+
         if (activeConsumablePopupObj != null)
         {
             if (Application.isPlaying) Destroy(activeConsumablePopupObj);
@@ -688,6 +885,15 @@ public class LootChest : MonoBehaviour
             else
                 DestroyImmediate(activePopupObj);
             activePopupObj = null;
+        }
+
+        if (activeEquipmentPopupObj != null)
+        {
+            if (Application.isPlaying)
+                Destroy(activeEquipmentPopupObj);
+            else
+                DestroyImmediate(activeEquipmentPopupObj);
+            activeEquipmentPopupObj = null;
         }
 
         if (activeConsumablePopupObj != null)

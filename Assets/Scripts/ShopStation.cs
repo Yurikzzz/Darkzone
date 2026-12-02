@@ -111,11 +111,12 @@ public class ShopStation : MonoBehaviour
 
         bool shopOpen = ShopUI.Instance != null && ShopUI.Instance.IsOpen;
         bool loadoutOpen = LoadoutUI.Instance != null && LoadoutUI.Instance.IsOpen;
+        bool zoneSelectorOpen = ZoneSelectorUI.Instance != null && ZoneSelectorUI.Instance.IsOpen;
 
         if (promptUI != null)
-            promptUI.SetSuppressed(shopOpen || loadoutOpen);
+            promptUI.SetSuppressed(shopOpen || loadoutOpen || zoneSelectorOpen);
 
-        if (!playerInRange || loadoutOpen) return;
+        if (!playerInRange || loadoutOpen || zoneSelectorOpen) return;
 
         if (Input.GetKeyDown(interactKey) && ShopUI.Instance != null)
             ShopUI.Instance.Toggle(this);

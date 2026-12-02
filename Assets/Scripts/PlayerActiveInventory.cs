@@ -19,6 +19,7 @@ public class PlayerActiveInventory : MonoBehaviour
     [Header("Darkzone Backpack (Unextracted Loot - No UI Yet)")]
     [SerializeField] private List<ConsumableStack> backpackConsumables = new List<ConsumableStack>();
     [SerializeField] private List<WeaponData> backpackWeapons = new List<WeaponData>();
+    [SerializeField] private List<EquipmentData> backpackEquipment = new List<EquipmentData>();
 
     public event Action OnActiveInventoryChanged;
 
@@ -26,6 +27,7 @@ public class PlayerActiveInventory : MonoBehaviour
     public IReadOnlyList<ConsumableStack> QuickSlots => quickSlots;
     public IReadOnlyList<ConsumableStack> BackpackConsumables => backpackConsumables;
     public IReadOnlyList<WeaponData> BackpackWeapons => backpackWeapons;
+    public IReadOnlyList<EquipmentData> BackpackEquipment => backpackEquipment;
 
     private void Awake()
     {
@@ -288,10 +290,19 @@ public class PlayerActiveInventory : MonoBehaviour
         NotifyChanged();
     }
 
+    public void AddEquipmentToBackpack(EquipmentData equipment)
+    {
+        if (equipment == null) return;
+        EquipmentData instance = equipment.isRuntimeInstance ? equipment : equipment.CreateRuntimeInstance();
+        backpackEquipment.Add(instance);
+        NotifyChanged();
+    }
+
     internal void ClearBackpackInternal()
     {
         backpackConsumables.Clear();
         backpackWeapons.Clear();
+        backpackEquipment.Clear();
     }
 
     /// <summary>
@@ -307,6 +318,7 @@ public class PlayerActiveInventory : MonoBehaviour
 
         backpackConsumables.Clear();
         backpackWeapons.Clear();
+        backpackEquipment.Clear();
         NotifyChanged();
     }
 

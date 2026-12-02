@@ -25,6 +25,14 @@ public class EnemyMovement : MonoBehaviour
 
     public bool IsKnockedBack => isKnockedBack;
 
+    /// <summary>
+    /// Scales the enemy's movement speed by the given zone multiplier.
+    /// </summary>
+    public void ApplySpeedMultiplier(float multiplier)
+    {
+        moveSpeed = Mathf.Max(0.1f, moveSpeed * Mathf.Max(0.1f, multiplier));
+    }
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();

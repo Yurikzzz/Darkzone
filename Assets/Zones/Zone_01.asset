@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98de2e1ee3eb3fe46bf2e4062c4963c0, type: 3}
+  m_Name: Zone_01
+  m_EditorClassIdentifier: 
+  zoneId: zone_01
+  sectorCode: SECTOR 01 // COASTAL PORT
+  zoneName: ASHEN DOCKS
+  tier: 1
+  difficultyLabel: STANDARD
+  metadataSubtitle: "1.2 KM\xB2  \u2022  REC. CLASS 1"
+  isUnlocked: 1
+  requiredProtectionClass: 1
+  lockRequirementText: 'REQ: CLASS 1 MASK'
+  healthMultiplier: 1
+  damageMultiplier: 1
+  speedMultiplier: 1
+  coinValueMultiplier: 1
+  consumableDropChanceBonus: 0
+  commonWeight: 42
+  uncommonWeight: 30
+  epicWeight: 17
+  legendaryWeight: 8
+  exoticWeight: 3
+  chestConsumableDropChanceOverride: -1

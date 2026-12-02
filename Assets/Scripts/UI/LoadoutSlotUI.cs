@@ -202,6 +202,24 @@ public class LoadoutSlotUI : MonoBehaviour, IDropHandler, IPointerClickHandler, 
                 statsText.text = consumable.GetStatsSummary();
             }
         }
+        else if (item is EquipmentData equipment)
+        {
+            if (iconImage != null)
+            {
+                iconImage.sprite = equipment.icon;
+                iconImage.color = Color.white;
+                iconImage.enabled = equipment.icon != null;
+            }
+            if (nameText != null)
+            {
+                nameText.text = equipment.equipmentName;
+                nameText.color = primaryTextColor;
+            }
+            if (statsText != null)
+            {
+                statsText.text = equipment.GetStatsSummary();
+            }
+        }
         else if (item != null)
         {
             if (iconImage != null)
@@ -371,8 +389,10 @@ public class LoadoutSlotUI : MonoBehaviour, IDropHandler, IPointerClickHandler, 
                 return item is ConsumableData;
 
             case SlotKind.EquipmentVest:
+                return item is EquipmentData vest && vest.slotType == EquipmentSlotType.Vest;
+
             case SlotKind.EquipmentMask:
-                return !(item is WeaponData) && !(item is ConsumableData);
+                return item is EquipmentData mask && mask.slotType == EquipmentSlotType.Mask;
 
             default:
                 return false;

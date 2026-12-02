@@ -46,6 +46,17 @@ public class Enemy : MonoBehaviour, IDamageable
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
     }
 
+    /// <summary>
+    /// Scales the enemy's max and current health by the given zone multiplier.
+    /// </summary>
+    public void ApplyHealthMultiplier(float multiplier)
+    {
+        float mult = Mathf.Max(0.1f, multiplier);
+        maxHealth = Mathf.Max(1f, maxHealth * mult);
+        currentHealth = maxHealth;
+        OnHealthChanged?.Invoke(currentHealth, maxHealth);
+    }
+
     protected virtual void Die()
     {
         OnDeath?.Invoke();

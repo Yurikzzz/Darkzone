@@ -95,6 +95,9 @@ public class ShopListingRuntime
         if (itemAsset is ConsumableData consumable)
             return (string.IsNullOrWhiteSpace(consumable.consumableName) ? consumable.name : consumable.consumableName).ToUpperInvariant();
 
+        if (itemAsset is EquipmentData equipment)
+            return (string.IsNullOrWhiteSpace(equipment.equipmentName) ? equipment.name : equipment.equipmentName).ToUpperInvariant();
+
         return itemAsset != null ? itemAsset.name.ToUpperInvariant() : "UNKNOWN ITEM";
     }
 
@@ -122,6 +125,9 @@ public class ShopListingRuntime
                     return "SUPPLY // ITEM";
             }
         }
+
+        if (itemAsset is EquipmentData equipment)
+            return equipment.GetShopCategoryTag();
 
         return "GEAR // SPEC";
     }
@@ -156,6 +162,9 @@ public class ShopListingRuntime
             }
         }
 
+        if (itemAsset is EquipmentData equipment)
+            return equipment.GetShopMetaText();
+
         return "TACTICAL GEAR";
     }
 
@@ -177,6 +186,12 @@ public class ShopListingRuntime
         {
             tint = consumable.tintColor;
             return consumable.icon;
+        }
+
+        if (itemAsset is EquipmentData equipment && equipment.icon != null)
+        {
+            tint = Color.white;
+            return equipment.icon;
         }
 
         tint = new Color(138f / 255f, 145f / 255f, 154f / 255f, 1f);
@@ -234,6 +249,9 @@ public class ShopListingRuntime
 
             return $"{desc}\n\n{stats}";
         }
+
+        if (itemAsset is EquipmentData equipment)
+            return equipment.GetShopInspectDetails();
 
         return itemAsset != null ? $"ASSET: {itemAsset.name}" : "No item details available.";
     }
@@ -333,20 +351,24 @@ public class ShopCatalogData : ScriptableObject
 
     private ShopListingRuntime CreateRuntimeListing(ShopPoolEntry entry)
     {
+        bool isFixedRarityEquipment = entry.itemAsset is EquipmentData;
         bool supportsRarity = entry.itemAsset is IRarityItem
             || entry.category == ShopCategory.Weapons
             || entry.category == ShopCategory.Equipment;
-        LootRarity rolledRarity = supportsRarity
-            ? LootRarityUtility.RollUniformRarity()
-            : LootRarity.Common;
 
-        float rarityPriceFactor = supportsRarity ? LootRarityUtility.GetPriceMultiplier(rolledRarity) : 1f;
+        LootRarity rolledRarity = isFixedRarityEquipment
+            ? ((EquipmentData)entry.itemAsset).rarity
+            : (supportsRarity ? LootRarityUtility.RollUniformRarity() : LootRarity.Common);
+
+        float rarityPriceFactor = (supportsRarity && !isFixedRarityEquipment)
+            ? LootRarityUtility.GetPriceMultiplier(rolledRarity)
+            : 1f;
         float varianceFactor = (entry.priceVariance > 0f && entry.basePrice > 0)
             ? UnityEngine.Random.Range(1f - entry.priceVariance, 1f + entry.priceVariance)
             : 1f;
 
         int rolledPrice = Mathf.Max(0, entry.basePrice);
-        if (entry.basePrice > 0 && (supportsRarity || entry.priceVariance > 0f))
+        if (entry.basePrice > 0 && ((supportsRarity && !isFixedRarityEquipment) || entry.priceVariance > 0f))
         {
             int step = Mathf.Max(1, priceRoundingStep);
             rolledPrice = Mathf.Max(0, Mathf.RoundToInt((entry.basePrice * rarityPriceFactor * varianceFactor) / step) * step);

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98de2e1ee3eb3fe46bf2e4062c4963c0, type: 3}
+  m_Name: Zone_04
+  m_EditorClassIdentifier: 
+  zoneId: zone_04
+  sectorCode: SECTOR 04 // FROZEN FACILITY
+  zoneName: ZERO-POINT BUNKER
+  tier: 4
+  difficultyLabel: NIGHTMARE
+  metadataSubtitle: "2.4 KM\xB2  \u2022  REC. CLASS 4"
+  isUnlocked: 1
+  requiredProtectionClass: 4
+  lockRequirementText: 'REQ: CLASS 4 MASK'
+  healthMultiplier: 4.5
+  damageMultiplier: 3
+  speedMultiplier: 1.25
+  coinValueMultiplier: 4
+  consumableDropChanceBonus: 0.25
+  commonWeight: 0
+  uncommonWeight: 12
+  epicWeight: 38
+  legendaryWeight: 32
+  exoticWeight: 18
+  chestConsumableDropChanceOverride: -1

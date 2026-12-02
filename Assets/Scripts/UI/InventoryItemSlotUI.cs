@@ -153,6 +153,26 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
             if (statsText != null)
                 statsText.text = consumable.GetStatsSummary();
         }
+        else if (item is EquipmentData equipment)
+        {
+            isEquipped = inv.IsEquipmentEquipped(equipment, out EquipmentSlotType eqSlot);
+            if (isEquipped)
+            {
+                badgeLabel = eqSlot == EquipmentSlotType.Vest ? "VEST · ACTIVE" : "MASK · ACTIVE";
+                canUnequip = true;
+            }
+
+            if (iconImage != null)
+            {
+                iconImage.sprite = equipment.icon;
+                iconImage.color = Color.white;
+                iconImage.enabled = equipment.icon != null;
+            }
+            if (titleText != null)
+                titleText.text = equipment.equipmentName;
+            if (statsText != null)
+                statsText.text = equipment.GetStatsSummary();
+        }
         else
         {
             isEquipped = inv.IsEquipmentEquipped(item, out EquipmentSlotType eqSlot);
@@ -328,6 +348,10 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
                 }
             }
             inventory.EquipConsumable(consumable, 0);
+        }
+        else if (itemData is EquipmentData equipment)
+        {
+            inventory.EquipEquipment(equipment, equipment.slotType);
         }
         else
         {

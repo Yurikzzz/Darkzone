@@ -61,11 +61,12 @@ public class LoadoutStation : MonoBehaviour
     {
         bool loadoutOpen = LoadoutUI.Instance != null && LoadoutUI.Instance.IsOpen;
         bool shopOpen = ShopUI.Instance != null && ShopUI.Instance.IsOpen;
+        bool zoneSelectorOpen = ZoneSelectorUI.Instance != null && ZoneSelectorUI.Instance.IsOpen;
 
         if (promptUI != null)
-            promptUI.SetSuppressed(loadoutOpen || shopOpen);
+            promptUI.SetSuppressed(loadoutOpen || shopOpen || zoneSelectorOpen);
 
-        if (!playerInRange || shopOpen) return;
+        if (!playerInRange || shopOpen || zoneSelectorOpen) return;
 
         if (Input.GetKeyDown(interactKey))
         {

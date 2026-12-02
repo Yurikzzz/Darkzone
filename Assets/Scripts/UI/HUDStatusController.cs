@@ -39,7 +39,8 @@ public class HUDStatusController : MonoBehaviour
         if (hudRoot != null)
         {
             bool menuOpen = (LoadoutUI.Instance != null && LoadoutUI.Instance.IsOpen) ||
-                            (ShopUI.Instance != null && ShopUI.Instance.IsOpen);
+                            (ShopUI.Instance != null && ShopUI.Instance.IsOpen) ||
+                            (ZoneSelectorUI.Instance != null && ZoneSelectorUI.Instance.IsOpen);
             if (hudRoot.activeSelf == menuOpen)
                 hudRoot.SetActive(!menuOpen);
         }
@@ -81,7 +82,10 @@ public class HUDStatusController : MonoBehaviour
 
         if (statusText != null)
         {
-            statusText.text = inZone ? "OP-01 // ACTIVE" : "OP-01 // STANDBY";
+            if (inZone && DarkzoneManager.Instance.CurrentZone != null)
+                statusText.text = $"OP-01 // {DarkzoneManager.Instance.CurrentZone.zoneName.ToUpperInvariant()}";
+            else
+                statusText.text = inZone ? "OP-01 // ACTIVE" : "OP-01 // STANDBY";
             statusText.color = statusTextColor;
         }
 

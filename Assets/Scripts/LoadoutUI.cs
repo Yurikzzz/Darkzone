@@ -444,14 +444,27 @@ public class LoadoutUI : MonoBehaviour, IDropHandler
             IReadOnlyList<ScriptableObject> equipment = inv.OwnedEquipment;
             if (equipment != null)
             {
+                List<ScriptableObject> sortedEquipment = new List<ScriptableObject>(equipment.Count);
                 for (int i = 0; i < equipment.Count; i++)
                 {
-                    if (equipment[i] == null) continue;
-                    SpawnItemCard(equipment[i], inv);
+                    if (equipment[i] != null)
+                        sortedEquipment.Add(equipment[i]);
+                }
+
+                sortedEquipment.Sort((a, b) =>
+                {
+                    int ra = LootRarityUtility.TryGetRarity(a, out LootRarity rarA) ? (int)rarA : -1;
+                    int rb = LootRarityUtility.TryGetRarity(b, out LootRarity rarB) ? (int)rarB : -1;
+                    return rb.CompareTo(ra);
+                });
+
+                for (int i = 0; i < sortedEquipment.Count; i++)
+                {
+                    SpawnItemCard(sortedEquipment[i], inv);
                     spawnedCount++;
                 }
             }
-            SetEmptyNotice(spawnedCount == 0, "No equipment in stash.\nVest & Mask items will appear here.");
+            SetEmptyNotice(spawnedCount == 0, "No equipment in stash.\nOpen Darkzone chests or visit the Shop to find Vests & Masks.");
         }
         else if (currentTab == TabCategory.Consumables)
         {
