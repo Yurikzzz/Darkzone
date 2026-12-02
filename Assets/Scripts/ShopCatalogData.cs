@@ -10,6 +10,12 @@ public enum ShopCategory
     Consumables = 2
 }
 
+public enum ShopMode
+{
+    Buy = 0,
+    Sell = 1
+}
+
 /// <summary>
 /// Per-category randomization rules for rolling a ShopCatalogData refresh.
 /// </summary>
@@ -258,6 +264,182 @@ public class ShopListingRuntime
 }
 
 /// <summary>
+/// Runtime entry representing an item or stack in the player's inventory that can be sold at a ShopStation.
+/// </summary>
+[Serializable]
+public class ShopSellEntry
+{
+    public ScriptableObject itemAsset;
+    public ShopCategory category;
+    public bool hasRarity;
+    public LootRarity rarity = LootRarity.Common;
+    public int quantity = 1;
+    public bool isEquipped;
+    public bool isQuickSlot;
+    public int quickSlotIndex = -1;
+    public int unitSellPrice;
+
+    public bool IsStackableConsumable => itemAsset is ConsumableData c && c.isStackable;
+
+    public string GetDisplayName()
+    {
+        if (itemAsset is WeaponData weapon)
+            return (string.IsNullOrWhiteSpace(weapon.weaponName) ? weapon.name : weapon.weaponName).ToUpperInvariant();
+
+        if (itemAsset is ConsumableData consumable)
+            return (string.IsNullOrWhiteSpace(consumable.consumableName) ? consumable.name : consumable.consumableName).ToUpperInvariant();
+
+        if (itemAsset is EquipmentData equipment)
+            return (string.IsNullOrWhiteSpace(equipment.equipmentName) ? equipment.name : equipment.equipmentName).ToUpperInvariant();
+
+        return itemAsset != null ? itemAsset.name.ToUpperInvariant() : "UNKNOWN ITEM";
+    }
+
+    public string GetCategoryTag()
+    {
+        if (itemAsset is WeaponData weapon)
+        {
+            string mode = weapon.isAutomatic ? "AUTO" : "SEMI";
+            string cal = string.IsNullOrWhiteSpace(weapon.caliber) ? "STD" : weapon.caliber.Trim().ToUpperInvariant();
+            return $"{mode} // {cal}";
+        }
+
+        if (itemAsset is ConsumableData consumable)
+        {
+            switch (consumable.type)
+            {
+                case ConsumableType.Healing:
+                    return $"MEDICAL // +{consumable.healAmount.ToString("0", CultureInfo.InvariantCulture)} HP";
+                case ConsumableType.Grenade:
+                    return "ORDNANCE // HE";
+                default:
+                    return "SUPPLY // ITEM";
+            }
+        }
+
+        if (itemAsset is EquipmentData equipment)
+            return equipment.GetShopCategoryTag();
+
+        return "GEAR // SPEC";
+    }
+
+    public string GetMetaText()
+    {
+        if (itemAsset is WeaponData weapon)
+        {
+            WeaponData.ScaledStats stats = hasRarity
+                ? weapon.GetScaledStats(rarity)
+                : weapon.GetScaledStats(weapon.rarity);
+
+            string dmgPart = weapon.bulletsPerShot > 1
+                ? $"DMG {stats.damage.ToString("0.#", CultureInfo.InvariantCulture)}x{weapon.bulletsPerShot}"
+                : $"DMG {stats.damage.ToString("0.#", CultureInfo.InvariantCulture)}";
+            return $"{dmgPart}  •  MAG {stats.magazineSize}";
+        }
+
+        if (itemAsset is ConsumableData consumable)
+        {
+            switch (consumable.type)
+            {
+                case ConsumableType.Healing:
+                    return $"CD {consumable.cooldown.ToString("0.0", CultureInfo.InvariantCulture)}S  •  MAX {consumable.maxQuickSlotStack}";
+                case ConsumableType.Grenade:
+                    return $"DMG {consumable.grenadeDamage.ToString("0", CultureInfo.InvariantCulture)}  •  {consumable.explosionRadius.ToString("0.0", CultureInfo.InvariantCulture)}M BLAST";
+                default:
+                    return $"CD {consumable.cooldown.ToString("0.0", CultureInfo.InvariantCulture)}S";
+            }
+        }
+
+        if (itemAsset is EquipmentData equipment)
+            return equipment.GetShopMetaText();
+
+        return "TACTICAL GEAR";
+    }
+
+    public Sprite GetIconSprite(out Color tint)
+    {
+        if (itemAsset is WeaponData weapon && weapon.weaponSprite != null)
+        {
+            tint = Color.white;
+            return weapon.weaponSprite;
+        }
+
+        if (itemAsset is ConsumableData consumable && consumable.icon != null)
+        {
+            tint = consumable.tintColor;
+            return consumable.icon;
+        }
+
+        if (itemAsset is EquipmentData equipment && equipment.icon != null)
+        {
+            tint = Color.white;
+            return equipment.icon;
+        }
+
+        tint = new Color(138f / 255f, 145f / 255f, 154f / 255f, 1f);
+        return null;
+    }
+
+    public string GetInspectDetails()
+    {
+        if (itemAsset is WeaponData weapon)
+        {
+            LootRarity effectiveRarity = hasRarity ? rarity : weapon.rarity;
+            WeaponData.ScaledStats stats = weapon.GetScaledStats(effectiveRarity);
+            string rarityHex = ColorUtility.ToHtmlStringRGB(LootRarityUtility.GetColor(effectiveRarity));
+            string mode = weapon.isAutomatic ? "AUTOMATIC" : "SEMI-AUTO";
+            string cal = string.IsNullOrWhiteSpace(weapon.caliber) ? "STANDARD" : weapon.caliber.ToUpperInvariant();
+            string dmg = weapon.bulletsPerShot > 1
+                ? $"{stats.damage.ToString("0.#", CultureInfo.InvariantCulture)} x {weapon.bulletsPerShot} PELLETS"
+                : stats.damage.ToString("0.#", CultureInfo.InvariantCulture);
+
+            return
+                $"RARITY:     <color=#{rarityHex}>{LootRarityUtility.GetDisplayName(effectiveRarity)}</color>\n" +
+                $"FIRE MODE:  {mode}\n" +
+                $"CALIBER:    {cal}\n" +
+                $"DAMAGE:     {dmg}\n" +
+                $"FIRE RATE:  {stats.fireRate.ToString("0.##", CultureInfo.InvariantCulture)} / S\n" +
+                $"MAGAZINE:   {stats.magazineSize} RDS\n" +
+                $"RELOAD:     {stats.reloadTime.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
+                $"RANGE:      {stats.bulletRange.ToString("0.#", CultureInfo.InvariantCulture)} M\n" +
+                $"SPREAD:     {stats.bulletSpread.ToString("0.##", CultureInfo.InvariantCulture)}°";
+        }
+
+        if (itemAsset is ConsumableData consumable)
+        {
+            string desc = string.IsNullOrWhiteSpace(consumable.description)
+                ? "Tactical field consumable."
+                : consumable.description.Trim();
+
+            string stats;
+            if (consumable.type == ConsumableType.Healing)
+            {
+                stats =
+                    $"HEAL AMOUNT:     +{consumable.healAmount.ToString("0", CultureInfo.InvariantCulture)} HP\n" +
+                    $"COOLDOWN:        {consumable.cooldown.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
+                    $"QUICK-SLOT CAP:  {consumable.maxQuickSlotStack}";
+            }
+            else
+            {
+                stats =
+                    $"BLAST DAMAGE:    {consumable.grenadeDamage.ToString("0", CultureInfo.InvariantCulture)}\n" +
+                    $"BLAST RADIUS:    {consumable.explosionRadius.ToString("0.0", CultureInfo.InvariantCulture)} M\n" +
+                    $"FUSE TIME:       {consumable.fuseTime.ToString("0.0", CultureInfo.InvariantCulture)} S\n" +
+                    $"COOLDOWN:        {consumable.cooldown.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
+                    $"QUICK-SLOT CAP:  {consumable.maxQuickSlotStack}";
+            }
+
+            return $"{desc}\n\n{stats}";
+        }
+
+        if (itemAsset is EquipmentData equipment)
+            return equipment.GetShopInspectDetails();
+
+        return itemAsset != null ? $"ASSET: {itemAsset.name}" : "No item details available.";
+    }
+}
+
+/// <summary>
 /// Tweakable ScriptableObject defining a shop's restock cadence, category roll counts,
 /// and weighted random item pool.
 /// </summary>
@@ -272,6 +454,23 @@ public class ShopCatalogData : ScriptableObject
     [Tooltip("Rolled prices are rounded to the nearest multiple of this step when priceVariance > 0.")]
     [Min(1)]
     public int priceRoundingStep = 10;
+
+    [Header("Sellback Pricing")]
+    [Tooltip("Fraction of an item's base/rarity-scaled buy price paid when selling to the shop.")]
+    [Range(0.1f, 1f)]
+    public float sellPriceMultiplier = 0.5f;
+
+    [Tooltip("Fallback base price for weapons not listed in the shop item pool.")]
+    [Min(1)]
+    public int fallbackWeaponBasePrice = 250;
+
+    [Tooltip("Fallback base price for equipment not listed in the shop item pool.")]
+    [Min(1)]
+    public int fallbackEquipmentBasePrice = 400;
+
+    [Tooltip("Fallback base price for consumables not listed in the shop item pool.")]
+    [Min(1)]
+    public int fallbackConsumableBasePrice = 120;
 
     [Header("Category Roll Configuration")]
     public List<ShopCategoryRollConfig> categoryConfigs = new List<ShopCategoryRollConfig>
@@ -422,5 +621,89 @@ public class ShopCatalogData : ScriptableObject
         }
 
         return entries.Count - 1;
+    }
+
+    /// <summary>
+    /// Computes the unit sellback price for a player-owned item based on the catalog's itemPool,
+    /// rarity price multiplier, and sellPriceMultiplier.
+    /// </summary>
+    public int GetSellPrice(ScriptableObject itemAsset, LootRarity rarity, bool hasRarity)
+    {
+        if (itemAsset == null)
+            return 0;
+
+        ScriptableObject template = ResolveItemTemplate(itemAsset);
+        ShopPoolEntry matchedEntry = FindPoolEntry(template);
+
+        bool isFixedRarityEquipment = itemAsset is EquipmentData;
+        int basePrice;
+        bool applyRarityFactor;
+
+        if (matchedEntry != null)
+        {
+            if (matchedEntry.basePrice <= 0)
+                return 0;
+
+            basePrice = matchedEntry.basePrice;
+            applyRarityFactor = hasRarity && !isFixedRarityEquipment;
+        }
+        else if (itemAsset is WeaponData)
+        {
+            basePrice = Mathf.Max(1, fallbackWeaponBasePrice);
+            applyRarityFactor = hasRarity;
+        }
+        else if (itemAsset is EquipmentData)
+        {
+            basePrice = Mathf.Max(1, fallbackEquipmentBasePrice);
+            applyRarityFactor = hasRarity;
+        }
+        else
+        {
+            basePrice = Mathf.Max(1, fallbackConsumableBasePrice);
+            applyRarityFactor = false;
+        }
+
+        float rarityFactor = applyRarityFactor ? LootRarityUtility.GetPriceMultiplier(rarity) : 1f;
+        float rawSell = basePrice * rarityFactor * Mathf.Clamp(sellPriceMultiplier, 0.1f, 1f);
+        int step = Mathf.Max(1, priceRoundingStep);
+        int rounded = Mathf.RoundToInt(rawSell / step) * step;
+        return Mathf.Max(1, rounded);
+    }
+
+    private ShopPoolEntry FindPoolEntry(ScriptableObject template)
+    {
+        if (template == null || itemPool == null)
+            return null;
+
+        for (int i = 0; i < itemPool.Count; i++)
+        {
+            ShopPoolEntry entry = itemPool[i];
+            if (entry == null || entry.itemAsset == null) continue;
+
+            if (entry.itemAsset == template)
+                return entry;
+
+            if (entry.itemAsset is WeaponData ew && template is WeaponData tw && ew.GetTemplate() == tw)
+                return entry;
+
+            if (entry.itemAsset is EquipmentData ee && template is EquipmentData te && ee.GetTemplate() == te)
+                return entry;
+
+            if (entry.itemAsset is ConsumableData ec && template is ConsumableData tc && ec.Matches(tc))
+                return entry;
+        }
+
+        return null;
+    }
+
+    private static ScriptableObject ResolveItemTemplate(ScriptableObject itemAsset)
+    {
+        if (itemAsset is WeaponData weapon)
+            return weapon.GetTemplate();
+        if (itemAsset is EquipmentData equipment)
+            return equipment.GetTemplate();
+        if (itemAsset is ConsumableData consumable)
+            return consumable.GetTemplate();
+        return itemAsset;
     }
 }

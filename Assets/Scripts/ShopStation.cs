@@ -167,8 +167,8 @@ public class ShopStation : MonoBehaviour
         if (inv == null)
             return false;
 
-        int totalCost = listing.price * quantity;
-        if (!inv.SpendCoins(totalCost))
+        int totalCost = Mathf.Max(0, listing.price) * quantity;
+        if (totalCost > 0 && !inv.SpendCoins(totalCost))
             return false;
 
         if (listing.hasRarity)
@@ -180,6 +180,96 @@ public class ShopStation : MonoBehaviour
             listing.remainingStock = Mathf.Max(0, listing.remainingStock - quantity);
 
         OnStockChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Computes the unit sell price for a player-owned item using this station's catalog.
+    /// </summary>
+    public int GetSellPrice(ScriptableObject itemAsset, LootRarity rarity, bool hasRarity)
+    {
+        if (itemAsset == null)
+            return 0;
+
+        if (catalog != null)
+            return catalog.GetSellPrice(itemAsset, rarity, hasRarity);
+
+        int fallbackBase = itemAsset is WeaponData ? 250 : (itemAsset is EquipmentData ? 400 : 120);
+        float mult = hasRarity ? LootRarityUtility.GetPriceMultiplier(rarity) : 1f;
+        return Mathf.Max(1, Mathf.RoundToInt(fallbackBase * mult * 0.5f));
+    }
+
+    /// <summary>
+    /// Checks whether the given sell entry can currently be sold.
+    /// Prevents selling the player's last remaining weapon.
+    /// </summary>
+    public bool CanSell(ShopSellEntry entry, out string blockReason)
+    {
+        blockReason = null;
+
+        if (entry == null || entry.itemAsset == null || entry.quantity <= 0)
+        {
+            blockReason = "NO ITEM SELECTED";
+            return false;
+        }
+
+        PlayerInventory inv = PlayerInventory.Instance;
+        if (inv == null)
+        {
+            blockReason = "INVENTORY UNAVAILABLE";
+            return false;
+        }
+
+        if (entry.category == ShopCategory.Weapons && inv.OwnedWeapons != null && inv.OwnedWeapons.Count <= 1)
+        {
+            blockReason = "CANNOT SELL LAST WEAPON";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to sell <paramref name="quantity"/> units of <paramref name="entry"/> from PlayerInventory
+    /// and awards the corresponding credits.
+    /// </summary>
+    public bool TrySell(ShopSellEntry entry, int quantity = 1)
+    {
+        if (entry == null || quantity < 1 || entry.itemAsset == null)
+            return false;
+
+        if (!CanSell(entry, out _))
+            return false;
+
+        PlayerInventory inv = PlayerInventory.Instance;
+        if (inv == null)
+            return false;
+
+        int soldCount = 0;
+
+        if (entry.itemAsset is WeaponData weapon)
+        {
+            if (inv.RemoveWeapon(weapon))
+                soldCount = 1;
+        }
+        else if (entry.itemAsset is ConsumableData consumable)
+        {
+            int clampedQty = Mathf.Clamp(quantity, 1, Mathf.Max(1, entry.quantity));
+            soldCount = inv.RemoveConsumableQuantity(consumable, clampedQty, entry.isQuickSlot, entry.quickSlotIndex);
+        }
+        else
+        {
+            if (inv.RemoveEquipment(entry.itemAsset))
+                soldCount = 1;
+        }
+
+        if (soldCount <= 0)
+            return false;
+
+        int totalPayout = Mathf.Max(0, entry.unitSellPrice) * soldCount;
+        if (totalPayout > 0)
+            inv.AddCoins(totalPayout);
+
         return true;
     }
 }

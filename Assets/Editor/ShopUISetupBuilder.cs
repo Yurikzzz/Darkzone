@@ -60,6 +60,7 @@ public static class ShopUISetupBuilder
         public Sprite iconCoins;
         public Sprite iconPackage;
         public Sprite iconShoppingBag;
+        public Sprite iconTag;
         public Sprite iconMinus;
         public Sprite iconPlus;
         public Sprite iconClose;
@@ -119,6 +120,7 @@ public static class ShopUISetupBuilder
 
         assets.iconPackage = GenerateSprite("icon_package", 64, 64, DrawPackageIcon);
         assets.iconShoppingBag = GenerateSprite("icon_shopping_bag", 64, 64, DrawShoppingBagIcon);
+        assets.iconTag = GenerateSprite("icon_tag", 64, 64, DrawTagIcon);
         assets.iconMinus = GenerateSprite("icon_minus", 64, 64, DrawMinusIcon);
         assets.iconPlus = GenerateSprite("icon_plus", 64, 64, DrawPlusIcon);
 
@@ -132,6 +134,9 @@ public static class ShopUISetupBuilder
     private static ShopCatalogData EnsureDefaultCatalog()
     {
         ShopCatalogData catalog = AssetDatabase.LoadAssetAtPath<ShopCatalogData>(DefaultCatalogPath);
+        if (catalog != null && catalog.itemPool != null && catalog.itemPool.Count > 0)
+            return catalog;
+
         if (catalog == null)
         {
             catalog = ScriptableObject.CreateInstance<ShopCatalogData>();
@@ -143,7 +148,7 @@ public static class ShopUISetupBuilder
         catalog.categoryConfigs = new List<ShopCategoryRollConfig>
         {
             new ShopCategoryRollConfig { category = ShopCategory.Weapons, minListings = 3, maxListings = 4, allowDuplicates = false },
-            new ShopCategoryRollConfig { category = ShopCategory.Equipment, minListings = 0, maxListings = 0, allowDuplicates = false },
+            new ShopCategoryRollConfig { category = ShopCategory.Equipment, minListings = 3, maxListings = 4, allowDuplicates = false },
             new ShopCategoryRollConfig { category = ShopCategory.Consumables, minListings = 2, maxListings = 2, allowDuplicates = false }
         };
 
@@ -401,6 +406,108 @@ public static class ShopUISetupBuilder
         TextMeshProUGUI stockTagText = NewText("StockTagText", stockTagBorder, "LIMITED STOCK  •  RESTOCK IN 2 RUNS", 9f, AccentCoin, TextAlignmentOptions.Center, assets.monoRegular);
         stockTagText.characterSpacing = 4f;
         SetLE(stockTagText.gameObject, -1f, 14f, 0f, 0f);
+
+        // Mode Switch Group ([TAB] + [BUY | SELL] segmented toggle)
+        RectTransform modeSwitchGroup = NewRect("ModeSwitchGroup", header);
+        SetLE(modeSwitchGroup.gameObject, -1f, 28f, 0f, 0f);
+        AddLayout(modeSwitchGroup.gameObject, false, 8f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleCenter);
+        ContentSizeFitter modeGroupFitter = modeSwitchGroup.gameObject.AddComponent<ContentSizeFitter>();
+        modeGroupFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        modeGroupFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+        RectTransform tabBoxBorder = NewRect("TabKeyBox", modeSwitchGroup);
+        AddRoundedImage(tabBoxBorder.gameObject, assets.rounded3Px, BorderSubtle);
+        SetLE(tabBoxBorder.gameObject, -1f, 20f, 0f, 0f);
+
+        RectTransform tabBoxFill = NewRect("Fill", tabBoxBorder);
+        Stretch(tabBoxFill, 1f, 1f, 1f, 1f);
+        AddRoundedImage(tabBoxFill.gameObject, assets.rounded3Px, BgSurface);
+        LayoutElement tabBoxIgnore = tabBoxFill.gameObject.AddComponent<LayoutElement>();
+        tabBoxIgnore.ignoreLayout = true;
+
+        HorizontalLayoutGroup tabBoxHlg = tabBoxBorder.gameObject.AddComponent<HorizontalLayoutGroup>();
+        tabBoxHlg.padding = new RectOffset(6, 6, 3, 3);
+        tabBoxHlg.childAlignment = TextAnchor.MiddleCenter;
+        tabBoxHlg.childControlWidth = true;
+        tabBoxHlg.childControlHeight = true;
+        tabBoxHlg.childForceExpandWidth = false;
+        tabBoxHlg.childForceExpandHeight = false;
+        ContentSizeFitter tabBoxFitter = tabBoxBorder.gameObject.AddComponent<ContentSizeFitter>();
+        tabBoxFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        tabBoxFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+        TextMeshProUGUI tabKeyTxt = NewText("TabKey", tabBoxBorder, "TAB", 9f, TextPrimary, TextAlignmentOptions.Center, assets.monoSemiBold);
+        SetLE(tabKeyTxt.gameObject, -1f, 12f, 0f, 0f);
+
+        RectTransform modeToggleBorder = NewRect("ModeToggle", modeSwitchGroup);
+        AddRoundedImage(modeToggleBorder.gameObject, assets.rounded4Px, BorderSubtle);
+        SetLE(modeToggleBorder.gameObject, -1f, 28f, 0f, 0f);
+
+        RectTransform modeToggleFill = NewRect("Fill", modeToggleBorder);
+        Stretch(modeToggleFill, 1f, 1f, 1f, 1f);
+        AddRoundedImage(modeToggleFill.gameObject, assets.rounded4Px, BgSurface);
+        LayoutElement modeToggleIgnore = modeToggleFill.gameObject.AddComponent<LayoutElement>();
+        modeToggleIgnore.ignoreLayout = true;
+
+        HorizontalLayoutGroup modeToggleHlg = modeToggleBorder.gameObject.AddComponent<HorizontalLayoutGroup>();
+        modeToggleHlg.padding = new RectOffset(3, 3, 3, 3);
+        modeToggleHlg.spacing = 2f;
+        modeToggleHlg.childAlignment = TextAnchor.MiddleCenter;
+        modeToggleHlg.childControlWidth = true;
+        modeToggleHlg.childControlHeight = true;
+        modeToggleHlg.childForceExpandWidth = false;
+        modeToggleHlg.childForceExpandHeight = false;
+        ContentSizeFitter modeToggleFitter = modeToggleBorder.gameObject.AddComponent<ContentSizeFitter>();
+        modeToggleFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        modeToggleFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+        // Buy Tab Button
+        RectTransform buyTabRt = NewRect("BuyTab", modeToggleBorder);
+        Image buyTabBg = AddRoundedImage(buyTabRt.gameObject, assets.rounded3Px, AccentCoin);
+        SetLE(buyTabRt.gameObject, -1f, 22f, 0f, 0f);
+        AddLayout(buyTabRt.gameObject, false, 5f, new RectOffset(12, 12, 4, 4), TextAnchor.MiddleCenter);
+        ContentSizeFitter buyTabFitter = buyTabRt.gameObject.AddComponent<ContentSizeFitter>();
+        buyTabFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        buyTabFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+        Button buyTabBtn = buyTabRt.gameObject.AddComponent<Button>();
+        buyTabBtn.targetGraphic = buyTabBg;
+        buyTabBtn.navigation = new Navigation { mode = Navigation.Mode.None };
+
+        RectTransform buyTabIconRt = NewRect("BuyTabIcon", buyTabRt);
+        Image buyTabIconImg = buyTabIconRt.gameObject.AddComponent<Image>();
+        buyTabIconImg.sprite = assets.iconShoppingBag;
+        buyTabIconImg.color = BgCanvas;
+        buyTabIconImg.preserveAspect = true;
+        buyTabIconImg.raycastTarget = false;
+        SetLE(buyTabIconRt.gameObject, 11f, 11f, 0f, 0f);
+
+        TextMeshProUGUI buyTabLbl = NewText("BuyTabLabel", buyTabRt, "BUY", 9f, BgCanvas, TextAlignmentOptions.Center, assets.monoSemiBold);
+        buyTabLbl.characterSpacing = 4f;
+        SetLE(buyTabLbl.gameObject, -1f, 12f, 0f, 0f);
+
+        // Sell Tab Button
+        RectTransform sellTabRt = NewRect("SellTab", modeToggleBorder);
+        Image sellTabBg = AddRoundedImage(sellTabRt.gameObject, assets.rounded3Px, new Color(0f, 0f, 0f, 0f));
+        SetLE(sellTabRt.gameObject, -1f, 22f, 0f, 0f);
+        AddLayout(sellTabRt.gameObject, false, 5f, new RectOffset(12, 12, 4, 4), TextAnchor.MiddleCenter);
+        ContentSizeFitter sellTabFitter = sellTabRt.gameObject.AddComponent<ContentSizeFitter>();
+        sellTabFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        sellTabFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+        Button sellTabBtn = sellTabRt.gameObject.AddComponent<Button>();
+        sellTabBtn.targetGraphic = sellTabBg;
+        sellTabBtn.navigation = new Navigation { mode = Navigation.Mode.None };
+
+        RectTransform sellTabIconRt = NewRect("SellTabIcon", sellTabRt);
+        Image sellTabIconImg = sellTabIconRt.gameObject.AddComponent<Image>();
+        sellTabIconImg.sprite = assets.iconCoins;
+        sellTabIconImg.color = TextSecondary;
+        sellTabIconImg.preserveAspect = true;
+        sellTabIconImg.raycastTarget = false;
+        SetLE(sellTabIconRt.gameObject, 11f, 11f, 0f, 0f);
+
+        TextMeshProUGUI sellTabLbl = NewText("SellTabLabel", sellTabRt, "SELL", 9f, TextSecondary, TextAlignmentOptions.Center, assets.monoSemiBold);
+        sellTabLbl.characterSpacing = 4f;
+        SetLE(sellTabLbl.gameObject, -1f, 12f, 0f, 0f);
 
         // Header Right: BalanceGroup + CloseHint Button
         RectTransform headerRight = NewRect("HeaderRight", header);
@@ -713,6 +820,15 @@ public static class ShopUISetupBuilder
         so.FindProperty("balanceValueText").objectReferenceValue = balVal;
         so.FindProperty("closeButton").objectReferenceValue = closeBtn;
 
+        so.FindProperty("buyTabButton").objectReferenceValue = buyTabBtn;
+        so.FindProperty("buyTabBackground").objectReferenceValue = buyTabBg;
+        so.FindProperty("buyTabIcon").objectReferenceValue = buyTabIconImg;
+        so.FindProperty("buyTabLabel").objectReferenceValue = buyTabLbl;
+        so.FindProperty("sellTabButton").objectReferenceValue = sellTabBtn;
+        so.FindProperty("sellTabBackground").objectReferenceValue = sellTabBg;
+        so.FindProperty("sellTabIcon").objectReferenceValue = sellTabIconImg;
+        so.FindProperty("sellTabLabel").objectReferenceValue = sellTabLbl;
+
         WireColumnProperty(so.FindProperty("weaponsColumn"), weaponsCol);
         WireColumnProperty(so.FindProperty("equipmentColumn"), equipmentCol);
         WireColumnProperty(so.FindProperty("consumablesColumn"), consumablesCol);
@@ -745,6 +861,8 @@ public static class ShopUISetupBuilder
         so.FindProperty("purchaseDivider").objectReferenceValue = purDivImg;
         so.FindProperty("purchaseCoinIcon").objectReferenceValue = purCoinImg;
         so.FindProperty("purchasePriceText").objectReferenceValue = purPriceTxt;
+        so.FindProperty("buyActionIcon").objectReferenceValue = assets.iconShoppingBag;
+        so.FindProperty("sellActionIcon").objectReferenceValue = assets.iconTag;
 
         so.FindProperty("inspectOverlayRoot").objectReferenceValue = inspectOverlay.gameObject;
         so.FindProperty("inspectDismissButton").objectReferenceValue = inspectDismissBtn;
@@ -1204,6 +1322,33 @@ public static class ShopUISetupBuilder
             d = Mathf.Min(d, SdSegment(p, new Vector2(12f, 13f), new Vector2(52f, 13f)));
             // Upper handle loop
             d = Mathf.Min(d, SdArcUpper(p, new Vector2(32f, 44f), 9f));
+            return d - stroke;
+        });
+        return px;
+    }
+
+    private static Color[] DrawTagIcon(int w, int h)
+    {
+        Color[] px = BlankPixels(w, h);
+        float stroke = 2.5f;
+        PaintCoverage(px, w, h, (x, y) =>
+        {
+            Vector2 p = new Vector2(x, y);
+            // Angled price tag silhouette (top-left loop corner to bottom-right point)
+            Vector2 a = new Vector2(14f, 50f);
+            Vector2 b = new Vector2(30f, 50f);
+            Vector2 c = new Vector2(52f, 28f);
+            Vector2 dPt = new Vector2(36f, 12f);
+            Vector2 e = new Vector2(14f, 34f);
+
+            float d = SdSegment(p, a, b);
+            d = Mathf.Min(d, SdSegment(p, b, c));
+            d = Mathf.Min(d, SdSegment(p, c, dPt));
+            d = Mathf.Min(d, SdSegment(p, dPt, e));
+            d = Mathf.Min(d, SdSegment(p, e, a));
+            // Tag pinhole
+            float hole = Mathf.Abs((p - new Vector2(22f, 42f)).magnitude - 3.2f);
+            d = Mathf.Min(d, hole);
             return d - stroke;
         });
         return px;

@@ -43,6 +43,9 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
     private ShopListingRuntime boundListing;
     private Action<ShopListingRuntime> onSelectCallback;
     private Action<ShopListingRuntime> onInspectCallback;
+    private ShopSellEntry boundSellEntry;
+    private Action<ShopSellEntry> onSellSelectCallback;
+    private Action<ShopSellEntry> onSellInspectCallback;
     private LayoutElement rootLayoutElement;
     private float baseCardHeight = -1f;
 
@@ -75,6 +78,9 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
         boundListing = listing;
         onSelectCallback = onSelect;
         onInspectCallback = onInspect;
+        boundSellEntry = null;
+        onSellSelectCallback = null;
+        onSellInspectCallback = null;
 
         if (listing == null)
             return;
@@ -131,7 +137,7 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
             metaText.color = soldOut ? TextMuted : TextSecondary;
         }
 
-        UpdateRarityBar(listing, soldOut);
+        UpdateRarityBar(listing.hasRarity, listing.rarity, soldOut);
 
         Color priceColor = soldOut ? TextMuted : AccentCoin;
         if (coinIconImage != null)
@@ -167,9 +173,111 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
         }
     }
 
-    private void UpdateRarityBar(ShopListingRuntime listing, bool soldOut)
+    public void BindSell(
+        ShopSellEntry entry,
+        bool isSelected,
+        Sprite fallbackIcon,
+        Action<ShopSellEntry> onSelect,
+        Action<ShopSellEntry> onInspect)
     {
-        if (listing != null && listing.hasRarity)
+        boundListing = null;
+        onSelectCallback = null;
+        onInspectCallback = null;
+        boundSellEntry = entry;
+        onSellSelectCallback = onSelect;
+        onSellInspectCallback = onInspect;
+
+        if (entry == null)
+            return;
+
+        if (canvasGroup != null)
+            canvasGroup.alpha = 1f;
+
+        if (borderImage != null)
+            borderImage.color = isSelected ? AccentCoin : BorderSubtle;
+
+        if (fillImage != null)
+            fillImage.color = isSelected ? BgSelected : BgSurface;
+
+        if (activeBarImage != null)
+            activeBarImage.color = isSelected ? AccentCoin : BorderSubtle;
+
+        if (iconBoxBorderImage != null)
+            iconBoxBorderImage.color = BorderSubtle;
+
+        if (iconBoxFillImage != null)
+            iconBoxFillImage.color = BgInset;
+
+        if (categoryText != null)
+        {
+            categoryText.text = entry.GetCategoryTag();
+            categoryText.color = isSelected ? AccentCoin : TextMuted;
+        }
+
+        if (stockText != null)
+        {
+            if (entry.isEquipped)
+            {
+                stockText.text = entry.quantity > 1
+                    ? $"EQUIPPED • x{entry.quantity}"
+                    : "EQUIPPED";
+                stockText.color = AccentCoin;
+            }
+            else
+            {
+                stockText.text = $"OWNED: {entry.quantity}";
+                stockText.color = isSelected ? AccentCoin : AccentGreen;
+            }
+        }
+
+        if (nameText != null)
+        {
+            nameText.text = entry.GetDisplayName();
+            nameText.color = TextPrimary;
+        }
+
+        if (metaText != null)
+        {
+            metaText.text = entry.GetMetaText();
+            metaText.color = TextSecondary;
+        }
+
+        UpdateRarityBar(entry.hasRarity, entry.rarity, false);
+
+        if (coinIconImage != null)
+            coinIconImage.color = AccentCoin;
+
+        if (priceText != null)
+        {
+            priceText.text = entry.unitSellPrice.ToString("N0", CultureInfo.InvariantCulture);
+            priceText.color = AccentCoin;
+        }
+
+        if (iconImage != null)
+        {
+            Sprite itemSprite = entry.GetIconSprite(out Color itemTint);
+            if (itemSprite != null)
+            {
+                iconImage.sprite = itemSprite;
+                iconImage.color = itemTint;
+                iconImage.enabled = true;
+            }
+            else if (fallbackIcon != null)
+            {
+                iconImage.sprite = fallbackIcon;
+                iconImage.color = isSelected ? TextPrimary : TextSecondary;
+                iconImage.enabled = true;
+            }
+            else
+            {
+                iconImage.enabled = false;
+            }
+        }
+    }
+
+    private void UpdateRarityBar(bool hasRarity, LootRarity rarity, bool dimmed)
+    {
+        if (hasRarity)
         {
             if (rarityBar == null && nameText != null && nameText.transform.parent != null)
             {
@@ -183,7 +291,7 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
             }
 
             if (rarityBar != null)
-                rarityBar.SetRarity(listing.rarity, dimmed: soldOut);
+                rarityBar.SetRarity(rarity, dimmed: dimmed);
 
             if (rootLayoutElement != null && baseCardHeight > 0f)
             {
@@ -207,17 +315,31 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (boundListing == null)
+        if (boundListing != null)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                onSelectCallback?.Invoke(boundListing);
+            }
+            else if (eventData.button == PointerEventData.InputButton.Right)
+            {
+                onSelectCallback?.Invoke(boundListing);
+                onInspectCallback?.Invoke(boundListing);
+            }
             return;
-
-        if (eventData.button == PointerEventData.InputButton.Left)
-        {
-            onSelectCallback?.Invoke(boundListing);
         }
-        else if (eventData.button == PointerEventData.InputButton.Right)
+
+        if (boundSellEntry != null)
         {
-            onSelectCallback?.Invoke(boundListing);
-            onInspectCallback?.Invoke(boundListing);
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                onSellSelectCallback?.Invoke(boundSellEntry);
+            }
+            else if (eventData.button == PointerEventData.InputButton.Right)
+            {
+                onSellSelectCallback?.Invoke(boundSellEntry);
+                onSellInspectCallback?.Invoke(boundSellEntry);
+            }
         }
     }
 }

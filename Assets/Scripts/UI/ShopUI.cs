@@ -30,6 +30,16 @@ public class ShopUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI balanceValueText;
     [SerializeField] private Button closeButton;
 
+    [Header("Mode Switch (Buy / Sell)")]
+    [SerializeField] private Button buyTabButton;
+    [SerializeField] private Image buyTabBackground;
+    [SerializeField] private Image buyTabIcon;
+    [SerializeField] private TextMeshProUGUI buyTabLabel;
+    [SerializeField] private Button sellTabButton;
+    [SerializeField] private Image sellTabBackground;
+    [SerializeField] private Image sellTabIcon;
+    [SerializeField] private TextMeshProUGUI sellTabLabel;
+
     [Header("Shop Columns")]
     [SerializeField] private ColumnWidgets weaponsColumn;
     [SerializeField] private ColumnWidgets equipmentColumn;
@@ -63,6 +73,8 @@ public class ShopUI : MonoBehaviour
     [SerializeField] private Image purchaseDivider;
     [SerializeField] private Image purchaseCoinIcon;
     [SerializeField] private TextMeshProUGUI purchasePriceText;
+    [SerializeField] private Sprite buyActionIcon;
+    [SerializeField] private Sprite sellActionIcon;
 
     [Header("Inspect Overlay")]
     [SerializeField] private GameObject inspectOverlayRoot;
@@ -86,19 +98,26 @@ public class ShopUI : MonoBehaviour
     private static readonly Color DangerText = Hex("#EF4444");
 
     private ShopStation activeStation;
+    private ShopMode currentMode = ShopMode.Buy;
     private ShopListingRuntime selectedListing;
+    private ShopSellEntry selectedSellEntry;
     private int selectedQuantity = 1;
     private bool inStockOnly;
+    private bool hideEquipped;
     private int openedFrame = -1;
     private PlayerMovement playerMovement;
     private PlayerInventory subscribedInventory;
+    private readonly List<ShopSellEntry> currentSellEntries = new List<ShopSellEntry>();
     private readonly List<GameObject> spawnedCards = new List<GameObject>();
 
     public bool IsOpen => modalRoot != null && modalRoot.activeSelf;
     public ShopStation ActiveStation => activeStation;
+    public ShopMode CurrentMode => currentMode;
     public ShopListingRuntime SelectedListing => selectedListing;
+    public ShopSellEntry SelectedSellEntry => selectedSellEntry;
     public int SelectedQuantity => selectedQuantity;
     public bool InStockOnly => inStockOnly;
+    public bool HideEquipped => hideEquipped;
     public bool IsInspectOpen => inspectOverlayRoot != null && inspectOverlayRoot.activeSelf;
 
     private static Color Hex(string hex)
@@ -147,9 +166,18 @@ public class ShopUI : MonoBehaviour
             return;
         }
 
+        if (Input.GetKeyDown(KeyCode.Tab))
+        {
+            ToggleMode();
+            return;
+        }
+
         if (Input.GetKeyDown(KeyCode.R))
         {
-            ToggleInStockOnly();
+            if (currentMode == ShopMode.Buy)
+                ToggleInStockOnly();
+            else
+                ToggleHideEquipped();
         }
     }
 
@@ -161,20 +189,40 @@ public class ShopUI : MonoBehaviour
             closeButton.onClick.AddListener(Close);
         }
 
+        if (buyTabButton != null)
+        {
+            buyTabButton.onClick.RemoveAllListeners();
+            buyTabButton.onClick.AddListener(() => SetMode(ShopMode.Buy));
+        }
+
+        if (sellTabButton != null)
+        {
+            sellTabButton.onClick.RemoveAllListeners();
+            sellTabButton.onClick.AddListener(() => SetMode(ShopMode.Sell));
+        }
+
         if (inspectHintButton != null)
         {
             inspectHintButton.onClick.RemoveAllListeners();
             inspectHintButton.onClick.AddListener(() =>
             {
-                if (selectedListing != null)
+                if (currentMode == ShopMode.Buy && selectedListing != null)
                     OpenInspect(selectedListing);
+                else if (currentMode == ShopMode.Sell && selectedSellEntry != null)
+                    OpenSellInspect(selectedSellEntry);
             });
         }
 
         if (inStockOnlyButton != null)
         {
             inStockOnlyButton.onClick.RemoveAllListeners();
-            inStockOnlyButton.onClick.AddListener(ToggleInStockOnly);
+            inStockOnlyButton.onClick.AddListener(() =>
+            {
+                if (currentMode == ShopMode.Buy)
+                    ToggleInStockOnly();
+                else
+                    ToggleHideEquipped();
+            });
         }
 
         if (qtyDecreaseButton != null)
@@ -218,8 +266,10 @@ public class ShopUI : MonoBehaviour
         UnsubscribeEvents();
 
         activeStation = station;
+        currentMode = ShopMode.Buy;
         openedFrame = Time.frameCount;
         selectedListing = null;
+        selectedSellEntry = null;
         selectedQuantity = 1;
 
         transform.SetAsLastSibling();
@@ -251,7 +301,9 @@ public class ShopUI : MonoBehaviour
         UnsubscribeEvents();
         activeStation = null;
         selectedListing = null;
+        selectedSellEntry = null;
         selectedQuantity = 1;
+        currentSellEntries.Clear();
 
         if (modalRoot != null)
             modalRoot.SetActive(false);
@@ -273,6 +325,23 @@ public class ShopUI : MonoBehaviour
         }
     }
 
+    public void ToggleMode()
+    {
+        SetMode(currentMode == ShopMode.Buy ? ShopMode.Sell : ShopMode.Buy);
+    }
+
+    public void SetMode(ShopMode mode)
+    {
+        if (currentMode == mode)
+            return;
+
+        CloseInspect();
+        currentMode = mode;
+        selectedQuantity = 1;
+        ResetScrollPositions();
+        RefreshUI();
+    }
+
     public void ToggleInStockOnly()
     {
         inStockOnly = !inStockOnly;
@@ -286,6 +355,19 @@ public class ShopUI : MonoBehaviour
         RefreshUI();
     }
 
+    public void ToggleHideEquipped()
+    {
+        hideEquipped = !hideEquipped;
+        RefreshUI();
+    }
+
+    public void SetHideEquipped(bool value)
+    {
+        if (hideEquipped == value) return;
+        hideEquipped = value;
+        RefreshUI();
+    }
+
     public void SelectListing(ShopListingRuntime listing)
     {
         if (listing == null) return;
@@ -294,16 +376,38 @@ public class ShopUI : MonoBehaviour
         RefreshUI();
     }
 
+    public void SelectSellEntry(ShopSellEntry entry)
+    {
+        if (entry == null) return;
+        selectedSellEntry = entry;
+        selectedQuantity = 1;
+        RefreshUI();
+    }
+
     public void AdjustQuantity(int delta)
     {
-        if (selectedListing == null || delta == 0) return;
+        if (delta == 0) return;
 
-        int maxQty = GetMaxSelectableQuantity(selectedListing);
-        int next = Mathf.Clamp(selectedQuantity + delta, 1, maxQty);
-        if (next == selectedQuantity) return;
+        if (currentMode == ShopMode.Buy)
+        {
+            if (selectedListing == null) return;
+            int maxQty = GetMaxSelectableQuantity(selectedListing);
+            int next = Mathf.Clamp(selectedQuantity + delta, 1, maxQty);
+            if (next == selectedQuantity) return;
 
-        selectedQuantity = next;
-        RefreshFooter();
+            selectedQuantity = next;
+            RefreshFooter();
+        }
+        else
+        {
+            if (selectedSellEntry == null) return;
+            int maxQty = GetMaxSelectableSellQuantity(selectedSellEntry);
+            int next = Mathf.Clamp(selectedQuantity + delta, 1, maxQty);
+            if (next == selectedQuantity) return;
+
+            selectedQuantity = next;
+            RefreshSellFooter();
+        }
     }
 
     public void OpenInspect(ShopListingRuntime listing)
@@ -351,6 +455,51 @@ public class ShopUI : MonoBehaviour
         inspectOverlayRoot.transform.SetAsLastSibling();
     }
 
+    public void OpenSellInspect(ShopSellEntry entry)
+    {
+        if (entry == null || inspectOverlayRoot == null) return;
+
+        if (inspectTitleText != null)
+            inspectTitleText.text = entry.GetDisplayName();
+
+        if (inspectCategoryText != null)
+            inspectCategoryText.text = entry.GetCategoryTag();
+
+        if (entry.hasRarity)
+        {
+            if (inspectRarityBar == null && inspectCategoryText != null && inspectCategoryText.transform.parent != null)
+            {
+                inspectRarityBar = RarityBarUI.CreateUnder(
+                    inspectCategoryText.transform.parent,
+                    inspectCategoryText.transform.GetSiblingIndex() + 1,
+                    inspectCategoryText.font,
+                    height: 18f,
+                    fontSize: 10f);
+            }
+
+            if (inspectRarityBar != null)
+                inspectRarityBar.SetRarity(entry.rarity, dimmed: false);
+        }
+        else if (inspectRarityBar != null)
+        {
+            inspectRarityBar.Hide();
+        }
+
+        if (inspectPriceStockText != null)
+        {
+            string statusPart = entry.isEquipped
+                ? (entry.quantity > 1 ? $"EQUIPPED • x{entry.quantity}" : "EQUIPPED")
+                : $"OWNED: {entry.quantity}";
+            inspectPriceStockText.text = $"SELL VALUE: +{entry.unitSellPrice.ToString("N0", CultureInfo.InvariantCulture)} CREDITS  •  {statusPart}";
+        }
+
+        if (inspectDetailsText != null)
+            inspectDetailsText.text = entry.GetInspectDetails();
+
+        inspectOverlayRoot.SetActive(true);
+        inspectOverlayRoot.transform.SetAsLastSibling();
+    }
+
     public void CloseInspect()
     {
         if (inspectOverlayRoot != null)
@@ -374,9 +523,28 @@ public class ShopUI : MonoBehaviour
         return success;
     }
 
+    public bool SellSelected()
+    {
+        if (activeStation == null || selectedSellEntry == null)
+            return false;
+
+        int qty = Mathf.Clamp(selectedQuantity, 1, GetMaxSelectableSellQuantity(selectedSellEntry));
+        bool success = activeStation.TrySell(selectedSellEntry, qty);
+        if (success)
+        {
+            selectedQuantity = 1;
+            CloseInspect();
+            RefreshUI();
+        }
+        return success;
+    }
+
     private void HandlePurchaseClicked()
     {
-        PurchaseSelected();
+        if (currentMode == ShopMode.Buy)
+            PurchaseSelected();
+        else
+            SellSelected();
     }
 
     private void SubscribeEvents()
@@ -388,6 +556,7 @@ public class ShopUI : MonoBehaviour
         {
             subscribedInventory = PlayerInventory.Instance;
             subscribedInventory.OnCoinsChanged += HandleCoinsChanged;
+            subscribedInventory.OnInventoryChanged += HandleInventoryChanged;
         }
     }
 
@@ -399,19 +568,26 @@ public class ShopUI : MonoBehaviour
         if (subscribedInventory != null)
         {
             subscribedInventory.OnCoinsChanged -= HandleCoinsChanged;
+            subscribedInventory.OnInventoryChanged -= HandleInventoryChanged;
             subscribedInventory = null;
         }
     }
 
     private void HandleStockChanged()
     {
-        if (IsOpen)
+        if (IsOpen && currentMode == ShopMode.Buy)
             RefreshUI();
     }
 
     private void HandleCoinsChanged(int _)
     {
         if (IsOpen)
+            RefreshUI();
+    }
+
+    private void HandleInventoryChanged()
+    {
+        if (IsOpen && currentMode == ShopMode.Sell)
             RefreshUI();
     }
 
@@ -429,6 +605,12 @@ public class ShopUI : MonoBehaviour
     {
         ClearSpawnedCards();
 
+        if (currentMode == ShopMode.Sell)
+        {
+            RefreshSellUI();
+            return;
+        }
+
         IReadOnlyList<ShopListingRuntime> listings = activeStation != null
             ? activeStation.CurrentListings
             : Array.Empty<ShopListingRuntime>();
@@ -437,9 +619,171 @@ public class ShopUI : MonoBehaviour
 
         RefreshHeader();
         PopulateColumn(ShopCategory.Weapons, weaponsColumn, listings, weaponsFallbackIcon, "NO WEAPONS IN STOCK");
-        PopulateColumn(ShopCategory.Equipment, equipmentColumn, listings, equipmentFallbackIcon, "EQUIPMENT COMING SOON");
+        PopulateColumn(ShopCategory.Equipment, equipmentColumn, listings, equipmentFallbackIcon, "NO EQUIPMENT IN STOCK");
         PopulateColumn(ShopCategory.Consumables, consumablesColumn, listings, consumablesFallbackIcon, "NO CONSUMABLES IN STOCK");
         RefreshFooter();
+    }
+
+    private void RefreshSellUI()
+    {
+        RebuildSellEntries();
+        EnsureValidSellSelection();
+
+        RefreshHeader();
+        PopulateSellColumn(ShopCategory.Weapons, weaponsColumn, weaponsFallbackIcon, "NO WEAPONS OWNED");
+        PopulateSellColumn(ShopCategory.Equipment, equipmentColumn, equipmentFallbackIcon, "NO EQUIPMENT OWNED");
+        PopulateSellColumn(ShopCategory.Consumables, consumablesColumn, consumablesFallbackIcon, "NO CONSUMABLES OWNED");
+        RefreshSellFooter();
+    }
+
+    private void RebuildSellEntries()
+    {
+        currentSellEntries.Clear();
+
+        PlayerInventory inv = PlayerInventory.Instance;
+        if (inv == null || activeStation == null)
+            return;
+
+        // 1. Weapons
+        IReadOnlyList<WeaponData> weapons = inv.OwnedWeapons;
+        if (weapons != null)
+        {
+            for (int i = 0; i < weapons.Count; i++)
+            {
+                WeaponData weapon = weapons[i];
+                if (weapon == null) continue;
+
+                bool equipped = weapon == inv.PrimaryWeapon || weapon == inv.SecondaryWeapon;
+                currentSellEntries.Add(new ShopSellEntry
+                {
+                    itemAsset = weapon,
+                    category = ShopCategory.Weapons,
+                    hasRarity = true,
+                    rarity = weapon.rarity,
+                    quantity = 1,
+                    isEquipped = equipped,
+                    isQuickSlot = false,
+                    quickSlotIndex = -1,
+                    unitSellPrice = activeStation.GetSellPrice(weapon, weapon.rarity, true)
+                });
+            }
+        }
+
+        // 2. Equipment
+        IReadOnlyList<ScriptableObject> equipmentList = inv.OwnedEquipment;
+        if (equipmentList != null)
+        {
+            for (int i = 0; i < equipmentList.Count; i++)
+            {
+                ScriptableObject equipObj = equipmentList[i];
+                if (equipObj == null) continue;
+
+                bool equipped = equipObj == inv.EquippedVest || equipObj == inv.EquippedMask;
+                bool hasRarity = equipObj is IRarityItem;
+                LootRarity rarity = equipObj is IRarityItem rarityItem ? rarityItem.Rarity : LootRarity.Common;
+
+                currentSellEntries.Add(new ShopSellEntry
+                {
+                    itemAsset = equipObj,
+                    category = ShopCategory.Equipment,
+                    hasRarity = hasRarity,
+                    rarity = rarity,
+                    quantity = 1,
+                    isEquipped = equipped,
+                    isQuickSlot = false,
+                    quickSlotIndex = -1,
+                    unitSellPrice = activeStation.GetSellPrice(equipObj, rarity, hasRarity)
+                });
+            }
+        }
+
+        // 3. Stashed Consumables (unequipped)
+        IReadOnlyList<ConsumableStack> stashed = inv.StashedConsumables;
+        if (stashed != null)
+        {
+            for (int i = 0; i < stashed.Count; i++)
+            {
+                ConsumableStack stack = stashed[i];
+                if (stack == null || stack.IsEmpty) continue;
+
+                currentSellEntries.Add(new ShopSellEntry
+                {
+                    itemAsset = stack.item,
+                    category = ShopCategory.Consumables,
+                    hasRarity = false,
+                    rarity = LootRarity.Common,
+                    quantity = stack.quantity,
+                    isEquipped = false,
+                    isQuickSlot = false,
+                    quickSlotIndex = -1,
+                    unitSellPrice = activeStation.GetSellPrice(stack.item, LootRarity.Common, false)
+                });
+            }
+        }
+
+        // 4. Equipped Quick-Slot Consumables
+        IReadOnlyList<ConsumableStack> quickSlots = inv.EquippedConsumableStacks;
+        if (quickSlots != null)
+        {
+            for (int i = 0; i < quickSlots.Count; i++)
+            {
+                ConsumableStack stack = quickSlots[i];
+                if (stack == null || stack.IsEmpty) continue;
+
+                currentSellEntries.Add(new ShopSellEntry
+                {
+                    itemAsset = stack.item,
+                    category = ShopCategory.Consumables,
+                    hasRarity = false,
+                    rarity = LootRarity.Common,
+                    quantity = stack.quantity,
+                    isEquipped = true,
+                    isQuickSlot = true,
+                    quickSlotIndex = i,
+                    unitSellPrice = activeStation.GetSellPrice(stack.item, LootRarity.Common, false)
+                });
+            }
+        }
+    }
+
+    private void EnsureValidSellSelection()
+    {
+        ShopSellEntry matched = null;
+        if (selectedSellEntry != null)
+        {
+            for (int i = 0; i < currentSellEntries.Count; i++)
+            {
+                ShopSellEntry candidate = currentSellEntries[i];
+                if (hideEquipped && candidate.isEquipped) continue;
+
+                if (candidate.itemAsset == selectedSellEntry.itemAsset
+                    && candidate.isQuickSlot == selectedSellEntry.isQuickSlot
+                    && candidate.quickSlotIndex == selectedSellEntry.quickSlotIndex)
+                {
+                    matched = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (matched != null)
+        {
+            selectedSellEntry = matched;
+            selectedQuantity = Mathf.Clamp(selectedQuantity, 1, GetMaxSelectableSellQuantity(selectedSellEntry));
+            return;
+        }
+
+        selectedSellEntry = null;
+        for (int i = 0; i < currentSellEntries.Count; i++)
+        {
+            ShopSellEntry candidate = currentSellEntries[i];
+            if (hideEquipped && candidate.isEquipped) continue;
+
+            selectedSellEntry = candidate;
+            break;
+        }
+
+        selectedQuantity = 1;
     }
 
     private void EnsureValidSelection(IReadOnlyList<ShopListingRuntime> listings)
@@ -490,15 +834,90 @@ public class ShopUI : MonoBehaviour
 
     private void RefreshHeader()
     {
-        if (stockTagText != null && activeStation != null)
+        if (stockTagText != null)
         {
-            int runsLeft = activeStation.RunsUntilRestock;
-            stockTagText.text = $"LIMITED STOCK  •  RESTOCK IN {runsLeft} RUN{(runsLeft == 1 ? "" : "S")}";
+            if (currentMode == ShopMode.Sell)
+            {
+                stockTagText.text = "OWNED ITEMS";
+            }
+            else if (activeStation != null)
+            {
+                int runsLeft = activeStation.RunsUntilRestock;
+                stockTagText.text = $"LIMITED STOCK  •  RESTOCK IN {runsLeft} RUN{(runsLeft == 1 ? "" : "S")}";
+            }
         }
+
+        RefreshModeToggleVisuals();
 
         int coins = PlayerInventory.Instance != null ? PlayerInventory.Instance.Coins : 0;
         if (balanceValueText != null)
             balanceValueText.text = Mathf.Max(0, coins).ToString("00,000", CultureInfo.InvariantCulture);
+    }
+
+    private void RefreshModeToggleVisuals()
+    {
+        bool isBuy = currentMode == ShopMode.Buy;
+        Color transparent = new Color(0f, 0f, 0f, 0f);
+
+        if (buyTabBackground != null)
+            buyTabBackground.color = isBuy ? AccentCoin : transparent;
+        if (buyTabIcon != null)
+            buyTabIcon.color = isBuy ? BgCanvas : TextSecondary;
+        if (buyTabLabel != null)
+            buyTabLabel.color = isBuy ? BgCanvas : TextSecondary;
+
+        if (sellTabBackground != null)
+            sellTabBackground.color = !isBuy ? AccentCoin : transparent;
+        if (sellTabIcon != null)
+            sellTabIcon.color = !isBuy ? BgCanvas : TextSecondary;
+        if (sellTabLabel != null)
+            sellTabLabel.color = !isBuy ? BgCanvas : TextSecondary;
+    }
+
+    private void PopulateSellColumn(
+        ShopCategory category,
+        ColumnWidgets col,
+        Sprite fallbackIcon,
+        string emptyMessage)
+    {
+        if (col == null) return;
+
+        int totalInCat = 0;
+        int spawnedCount = 0;
+
+        for (int i = 0; i < currentSellEntries.Count; i++)
+        {
+            ShopSellEntry entry = currentSellEntries[i];
+            if (entry == null || entry.category != category) continue;
+
+            totalInCat++;
+
+            if (hideEquipped && entry.isEquipped)
+                continue;
+
+            if (shopItemPrefab != null && col.contentRoot != null)
+            {
+                ShopItemUI card = Instantiate(shopItemPrefab, col.contentRoot);
+                card.BindSell(entry, entry == selectedSellEntry, fallbackIcon, SelectSellEntry, OpenSellInspect);
+                spawnedCards.Add(card.gameObject);
+                spawnedCount++;
+            }
+        }
+
+        if (col.sectionCountText != null)
+            col.sectionCountText.text = $"{spawnedCount} OWNED";
+
+        if (col.emptyNoticeObj != null)
+        {
+            bool showEmpty = spawnedCount == 0;
+            col.emptyNoticeObj.SetActive(showEmpty);
+            if (showEmpty && col.emptyNoticeText != null)
+            {
+                col.emptyNoticeText.text = (totalInCat > 0 && hideEquipped)
+                    ? "NO UNEQUIPPED ITEMS"
+                    : emptyMessage;
+            }
+        }
     }
 
     private void PopulateColumn(
@@ -560,7 +979,10 @@ public class ShopUI : MonoBehaviour
         if (inStockOnlyKeyText != null)
             inStockOnlyKeyText.color = inStockOnly ? AccentCoin : TextPrimary;
         if (inStockOnlyLabel != null)
+        {
+            inStockOnlyLabel.text = "IN-STOCK ONLY";
             inStockOnlyLabel.color = inStockOnly ? AccentCoin : TextMuted;
+        }
 
         if (selectedListing == null)
         {
@@ -622,13 +1044,88 @@ public class ShopUI : MonoBehaviour
         SetPurchaseButtonState(canBuy, totalCost);
     }
 
+    private void RefreshSellFooter()
+    {
+        int coins = PlayerInventory.Instance != null ? PlayerInventory.Instance.Coins : 0;
+
+        if (inStockOnlyKeyBorder != null)
+            inStockOnlyKeyBorder.color = hideEquipped ? AccentCoin : BorderSubtle;
+        if (inStockOnlyKeyText != null)
+            inStockOnlyKeyText.color = hideEquipped ? AccentCoin : TextPrimary;
+        if (inStockOnlyLabel != null)
+        {
+            inStockOnlyLabel.text = "HIDE EQUIPPED";
+            inStockOnlyLabel.color = hideEquipped ? AccentCoin : TextMuted;
+        }
+
+        if (selectedSellEntry == null)
+        {
+            if (selectedNameText != null) selectedNameText.text = "NONE";
+            if (afterPurchaseText != null)
+            {
+                afterPurchaseText.text = "SELECT AN ITEM TO SELL";
+                afterPurchaseText.color = TextMuted;
+            }
+            if (qtyValueText != null) qtyValueText.text = "0";
+            SetStepperButtonVisuals(qtyDecreaseButton, qtyDecreaseBorder, qtyDecreaseIcon, false);
+            SetStepperButtonVisuals(qtyIncreaseButton, qtyIncreaseBorder, qtyIncreaseIcon, false);
+            SetSellButtonState(false, 0);
+            if (inspectHintButton != null) inspectHintButton.interactable = false;
+            return;
+        }
+
+        if (inspectHintButton != null)
+            inspectHintButton.interactable = true;
+
+        int maxQty = GetMaxSelectableSellQuantity(selectedSellEntry);
+        selectedQuantity = Mathf.Clamp(selectedQuantity, 1, maxQty);
+        int totalPayout = selectedSellEntry.unitSellPrice * selectedQuantity;
+
+        string blockReason = null;
+        bool canSell = activeStation != null && activeStation.CanSell(selectedSellEntry, out blockReason);
+
+        if (selectedNameText != null)
+            selectedNameText.text = selectedSellEntry.GetDisplayName();
+
+        if (afterPurchaseText != null)
+        {
+            if (!canSell)
+            {
+                afterPurchaseText.text = string.IsNullOrEmpty(blockReason) ? "CANNOT SELL ITEM" : blockReason;
+                afterPurchaseText.color = DangerText;
+            }
+            else
+            {
+                int afterCoins = coins + totalPayout;
+                afterPurchaseText.text = $"AFTER SALE: {afterCoins.ToString("N0", CultureInfo.InvariantCulture)} CREDITS";
+                afterPurchaseText.color = TextSecondary;
+            }
+        }
+
+        if (qtyValueText != null)
+            qtyValueText.text = selectedQuantity.ToString(CultureInfo.InvariantCulture);
+
+        bool canDec = canSell && selectedQuantity > 1;
+        bool canInc = canSell && selectedQuantity < maxQty;
+        SetStepperButtonVisuals(qtyDecreaseButton, qtyDecreaseBorder, qtyDecreaseIcon, canDec);
+        SetStepperButtonVisuals(qtyIncreaseButton, qtyIncreaseBorder, qtyIncreaseIcon, canInc);
+        SetSellButtonState(canSell, totalPayout);
+    }
+
+    private static int GetMaxSelectableSellQuantity(ShopSellEntry entry)
+    {
+        if (entry == null || entry.quantity <= 0)
+            return 1;
+
+        if (!entry.IsStackableConsumable)
+            return 1;
+
+        return Mathf.Max(1, entry.quantity);
+    }
+
     private static int GetMaxSelectableQuantity(ShopListingRuntime listing)
     {
         if (listing == null || listing.IsSoldOut)
-            return 1;
-
-        bool isStackableConsumable = listing.itemAsset is ConsumableData c && c.isStackable;
-        if (!isStackableConsumable)
             return 1;
 
         return listing.IsUnlimited ? 99 : Mathf.Max(1, listing.remainingStock);
@@ -650,8 +1147,17 @@ public class ShopUI : MonoBehaviour
             purchaseButtonImage.color = canBuy ? AccentCoin : BorderSubtle;
 
         Color contentColor = canBuy ? BgCanvas : TextMuted;
-        if (purchaseIcon != null) purchaseIcon.color = contentColor;
-        if (purchaseLabelText != null) purchaseLabelText.color = contentColor;
+        if (purchaseIcon != null)
+        {
+            if (buyActionIcon != null)
+                purchaseIcon.sprite = buyActionIcon;
+            purchaseIcon.color = contentColor;
+        }
+        if (purchaseLabelText != null)
+        {
+            purchaseLabelText.text = "BUY";
+            purchaseLabelText.color = contentColor;
+        }
         if (purchaseCoinIcon != null) purchaseCoinIcon.color = contentColor;
         if (purchaseDivider != null)
             purchaseDivider.color = canBuy ? new Color(BgCanvas.r, BgCanvas.g, BgCanvas.b, 0.302f) : TextMuted;
@@ -659,6 +1165,36 @@ public class ShopUI : MonoBehaviour
         {
             purchasePriceText.color = contentColor;
             purchasePriceText.text = totalCost.ToString("N0", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private void SetSellButtonState(bool canSell, int totalPayout)
+    {
+        if (purchaseButton != null)
+            purchaseButton.interactable = canSell;
+
+        if (purchaseButtonImage != null)
+            purchaseButtonImage.color = canSell ? AccentCoin : BorderSubtle;
+
+        Color contentColor = canSell ? BgCanvas : TextMuted;
+        if (purchaseIcon != null)
+        {
+            if (sellActionIcon != null)
+                purchaseIcon.sprite = sellActionIcon;
+            purchaseIcon.color = contentColor;
+        }
+        if (purchaseLabelText != null)
+        {
+            purchaseLabelText.text = "SELL";
+            purchaseLabelText.color = contentColor;
+        }
+        if (purchaseCoinIcon != null) purchaseCoinIcon.color = contentColor;
+        if (purchaseDivider != null)
+            purchaseDivider.color = canSell ? new Color(BgCanvas.r, BgCanvas.g, BgCanvas.b, 0.302f) : TextMuted;
+        if (purchasePriceText != null)
+        {
+            purchasePriceText.color = contentColor;
+            purchasePriceText.text = $"+{totalPayout.ToString("N0", CultureInfo.InvariantCulture)}";
         }
     }
 

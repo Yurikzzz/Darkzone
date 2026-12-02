@@ -1398,6 +1398,43 @@ public class PlayerInventory : MonoBehaviour
     }
 
     /// <summary>
+    /// Removes a specific quantity of a consumable from either the Stash or a specific quick-slot.
+    /// Returns the actual number of units removed.
+    /// </summary>
+    public int RemoveConsumableQuantity(ConsumableData consumable, int quantity, bool fromQuickSlot = false, int quickSlotIndex = -1)
+    {
+        if (consumable == null || quantity <= 0)
+            return 0;
+
+        if (fromQuickSlot)
+        {
+            if (activeInventory == null)
+                return 0;
+
+            int slotIndex = quickSlotIndex >= 0 ? quickSlotIndex : activeInventory.FindEquippedSlotIndex(consumable);
+            ConsumableStack slot = activeInventory.GetQuickSlot(slotIndex);
+            if (slot == null || slot.IsEmpty || !slot.Matches(consumable))
+                return 0;
+
+            int removed = Mathf.Min(quantity, slot.quantity);
+            slot.quantity -= removed;
+            if (slot.quantity <= 0)
+                slot.Clear();
+
+            if (removed > 0)
+                activeInventory.NotifyChanged();
+
+            return removed;
+        }
+
+        int removedFromStash = RemoveConsumableFromStashInternal(consumable, quantity);
+        if (removedFromStash > 0)
+            OnInventoryChanged?.Invoke();
+
+        return removedFromStash;
+    }
+
+    /// <summary>
     /// Removes all matching consumables from the Stash (and clears any matching quick-slot).
     /// </summary>
     public bool RemoveConsumable(ConsumableData consumable)

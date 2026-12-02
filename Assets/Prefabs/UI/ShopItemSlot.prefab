@@ -1687,6 +1687,7 @@ MonoBehaviour:
   categoryText: {fileID: 6354561842189132373}
   stockText: {fileID: 6087662973867602623}
   nameText: {fileID: 8488438830100654128}
+  rarityBar: {fileID: 0}
   metaText: {fileID: 4356335120915259101}
   coinIconImage: {fileID: 859924096295034582}
   priceText: {fileID: 9116877574209513071}
