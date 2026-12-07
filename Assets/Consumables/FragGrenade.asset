@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 40063cf269f361d45921ee59ac49cc11, type: 3}
+  m_Script: {fileID: 11500000, guid: 4e3762bbacdccd846ab263457de8877a, type: 3}
   m_Name: FragGrenade
   m_EditorClassIdentifier: 
   consumableName: Frag Grenade
@@ -17,12 +17,9 @@ MonoBehaviour:
     area damage and applying knockback.
   icon: {fileID: 2868101353237766674, guid: 14f1b59c9280ce5449a7f183aa67e7c8, type: 3}
   tintColor: {r: 1, g: 0.55, b: 0.15, a: 1}
-  type: 1
   cooldown: 0.5
   isStackable: 1
   maxQuickSlotStack: 5
-  healAmount: 50
-  healEffectColor: {r: 0.2, g: 0.95, b: 0.35, a: 0.9}
   grenadeDamage: 80
   explosionRadius: 3.5
   throwSpeed: 12

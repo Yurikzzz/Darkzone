@@ -145,7 +145,7 @@ public class InventoryItemSlotUI : MonoBehaviour, IPointerClickHandler, IBeginDr
             if (iconImage != null)
             {
                 iconImage.sprite = consumable.icon;
-                iconImage.color = consumable.tintColor;
+                iconImage.color = consumable.icon != null ? Color.white : consumable.tintColor;
                 iconImage.enabled = true;
             }
             if (titleText != null)

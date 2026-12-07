@@ -9,6 +9,10 @@ public class EnemyAttack : MonoBehaviour
     [SerializeField] private float hitboxOffset = 1.5f;
     [SerializeField] private float cooldown = 2f;
 
+    [Header("Line of Sight")]
+    [SerializeField] private bool requireLineOfSight = true;
+    [SerializeField] private LayerMask lineOfSightObstacleMask = ~0;
+
     // Read by EnemyMovement to freeze position during wind-up
     public bool IsAttacking => _isAttacking;
 
@@ -108,11 +112,35 @@ public class EnemyAttack : MonoBehaviour
             UpdateWindUp();
     }
 
+    /// <summary>Returns true if there are no solid obstacles between this enemy and the player.</summary>
+    public bool HasLineOfSightToPlayer()
+    {
+        return HasLineOfSightToPlayer(lineOfSightObstacleMask);
+    }
+
+    /// <summary>Returns true if there are no solid obstacles on obstacleMask between this enemy and the player.</summary>
+    public bool HasLineOfSightToPlayer(LayerMask obstacleMask)
+    {
+        if (player == null) return false;
+        return Pathfinder2D.HasClearLineOfSight(transform.position, player.position, obstacleMask, transform);
+    }
+
     /// <summary>Called by EnemyMovement each FixedUpdate when the player is in range.</summary>
     public void TryAttack()
     {
-        if (!_isAttacking && cooldownTimer <= 0f)
-            StartAttack();
+        TryAttack(lineOfSightObstacleMask);
+    }
+
+    /// <summary>Attempts to start an attack using the specified obstacle mask for line-of-sight checks.</summary>
+    public void TryAttack(LayerMask obstacleMask)
+    {
+        if (_isAttacking || cooldownTimer > 0f)
+            return;
+
+        if (requireLineOfSight && !HasLineOfSightToPlayer(obstacleMask))
+            return;
+
+        StartAttack();
     }
 
     /// <summary>

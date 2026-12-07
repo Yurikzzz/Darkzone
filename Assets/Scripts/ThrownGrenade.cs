@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -8,7 +7,7 @@ using UnityEngine;
 /// </summary>
 public class ThrownGrenade : MonoBehaviour
 {
-    private ConsumableData data;
+    private GrenadeConsumableData data;
     private Vector2 velocity;
     private float fuseTimer;
     private bool detonated;
@@ -17,7 +16,7 @@ public class ThrownGrenade : MonoBehaviour
     private SpriteRenderer fuseLight;
     private static Sprite circleSprite;
 
-    public void Initialize(ConsumableData grenadeData, Vector2 startPosition, Vector2 targetWorldPos)
+    public void Initialize(GrenadeConsumableData grenadeData, Vector2 startPosition, Vector2 targetWorldPos)
     {
         data = grenadeData;
         transform.position = startPosition;
@@ -46,7 +45,9 @@ public class ThrownGrenade : MonoBehaviour
         {
             spriteRenderer.sprite = GetCircleSprite();
         }
-        spriteRenderer.color = data != null ? data.tintColor : new Color(0.3f, 0.45f, 0.25f, 1f); // Olive green
+        spriteRenderer.color = (data != null && data.icon != null)
+            ? Color.white
+            : (data != null ? data.tintColor : new Color(0.3f, 0.45f, 0.25f, 1f)); // Olive green
         spriteRenderer.sortingOrder = 25;
         transform.localScale = new Vector3(0.35f, 0.35f, 1f);
 
@@ -101,7 +102,6 @@ public class ThrownGrenade : MonoBehaviour
         float radius = data != null ? data.explosionRadius : 3.5f;
         float maxDamage = data != null ? data.grenadeDamage : 80f;
         float knockbackForce = data != null ? data.explosionKnockback : 6f;
-        Color blastColor = data != null ? data.explosionColor : new Color(1f, 0.55f, 0.1f, 0.9f);
 
         // 1. Detect targets in blast radius
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, radius);
@@ -141,7 +141,7 @@ public class ThrownGrenade : MonoBehaviour
         }
 
         // 2. Spawn explosion visual effect
-        SpawnExplosionVisual(transform.position, radius, blastColor);
+        SpawnExplosionVisual(transform.position, radius);
 
         // 3. Trigger distance-attenuated explosion screen shake
         float baseShake = data != null ? data.explosionShakeIntensity : 0.22f;
@@ -164,28 +164,34 @@ public class ThrownGrenade : MonoBehaviour
         Destroy(gameObject);
     }
 
-    private void SpawnExplosionVisual(Vector2 position, float radius, Color color)
+    private void SpawnExplosionVisual(Vector2 position, float radius)
     {
-        GameObject fx = new GameObject("GrenadeExplosionFX");
-        fx.transform.position = position;
+        if (!Application.isPlaying) return;
 
-        // Outer expanding shockwave
-        GameObject ringObj = new GameObject("BlastRing");
-        ringObj.transform.SetParent(fx.transform, false);
-        SpriteRenderer ringSr = ringObj.AddComponent<SpriteRenderer>();
-        ringSr.sprite = GetCircleSprite();
-        ringSr.color = color;
-        ringSr.sortingOrder = 35;
+        ExplosionVFX.SpawnOptions opts = ExplosionVFX.SpawnOptions.Default;
+        opts.position = position;
+        opts.size = 1f;
 
-        // Inner flash
-        GameObject flashObj = new GameObject("CoreFlash");
-        flashObj.transform.SetParent(fx.transform, false);
-        SpriteRenderer flashSr = flashObj.AddComponent<SpriteRenderer>();
-        flashSr.sprite = GetCircleSprite();
-        flashSr.color = Color.white;
-        flashSr.sortingOrder = 36;
+        float vfxScaleMult = (data != null && data.explosionVfxScale > 0.01f) ? data.explosionVfxScale : 1f;
+        opts.worldScale = Mathf.Max(0.25f, (radius / 2.5f) * vfxScaleMult);
 
-        fx.AddComponent<ExplosionEffectRunner>().StartAnimation(radius, color, ringSr, flashSr);
+        if (data != null)
+        {
+            opts.fire = Mathf.Max(0f, data.explosionFire);
+            opts.earth = Mathf.Max(0f, data.explosionEarth);
+            opts.chunks = Mathf.Max(0, data.explosionChunks);
+            Color32 surfCol = data.explosionSurfaceColor;
+            opts.surfaceColor = surfCol.a != 0 ? surfCol : ExplosionVFX.DefaultSurfaceColor;
+        }
+        else
+        {
+            opts.surfaceColor = ExplosionVFX.DefaultSurfaceColor;
+        }
+
+        opts.backSortingOrder = -5;
+        opts.frontSortingOrder = 35;
+
+        ExplosionVFX.Spawn(opts);
     }
 
     private static Sprite GetCircleSprite()
@@ -211,51 +217,5 @@ public class ThrownGrenade : MonoBehaviour
         tex.Apply();
         circleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 32f);
         return circleSprite;
-    }
-
-    private class ExplosionEffectRunner : MonoBehaviour
-    {
-        public void StartAnimation(float targetRadius, Color color, SpriteRenderer ring, SpriteRenderer flash)
-        {
-            StartCoroutine(Animate(targetRadius, color, ring, flash));
-        }
-
-        private IEnumerator Animate(float targetRadius, Color color, SpriteRenderer ring, SpriteRenderer flash)
-        {
-            float duration = 0.35f;
-            float elapsed = 0f;
-            float targetDiameter = targetRadius * 2f;
-
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float easeOut = Mathf.Sin(t * Mathf.PI * 0.5f);
-
-                // Expanding ring
-                float currentScale = Mathf.Lerp(0.2f, targetDiameter, easeOut);
-                if (ring != null)
-                {
-                    ring.transform.localScale = new Vector3(currentScale, currentScale, 1f);
-                    Color c = color;
-                    c.a = Mathf.Lerp(color.a, 0f, t * t);
-                    ring.color = c;
-                }
-
-                // Rapid flash core
-                if (flash != null)
-                {
-                    float coreScale = Mathf.Lerp(0.4f, targetDiameter * 0.5f, easeOut);
-                    flash.transform.localScale = new Vector3(coreScale, coreScale, 1f);
-                    Color fc = Color.white;
-                    fc.a = Mathf.Lerp(1f, 0f, t * 2.5f);
-                    flash.color = fc;
-                }
-
-                yield return null;
-            }
-
-            Destroy(gameObject);
-        }
     }
 }

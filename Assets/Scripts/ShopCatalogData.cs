@@ -120,17 +120,7 @@ public class ShopListingRuntime
         }
 
         if (itemAsset is ConsumableData consumable)
-        {
-            switch (consumable.type)
-            {
-                case ConsumableType.Healing:
-                    return $"MEDICAL // +{consumable.healAmount.ToString("0", CultureInfo.InvariantCulture)} HP";
-                case ConsumableType.Grenade:
-                    return "ORDNANCE // HE";
-                default:
-                    return "SUPPLY // ITEM";
-            }
-        }
+            return consumable.GetShopCategoryTag();
 
         if (itemAsset is EquipmentData equipment)
             return equipment.GetShopCategoryTag();
@@ -156,17 +146,7 @@ public class ShopListingRuntime
         }
 
         if (itemAsset is ConsumableData consumable)
-        {
-            switch (consumable.type)
-            {
-                case ConsumableType.Healing:
-                    return $"CD {consumable.cooldown.ToString("0.0", CultureInfo.InvariantCulture)}S  •  MAX {consumable.maxQuickSlotStack}";
-                case ConsumableType.Grenade:
-                    return $"DMG {consumable.grenadeDamage.ToString("0", CultureInfo.InvariantCulture)}  •  {consumable.explosionRadius.ToString("0.0", CultureInfo.InvariantCulture)}M BLAST";
-                default:
-                    return $"CD {consumable.cooldown.ToString("0.0", CultureInfo.InvariantCulture)}S";
-            }
-        }
+            return consumable.GetShopMetaText();
 
         if (itemAsset is EquipmentData equipment)
             return equipment.GetShopMetaText();
@@ -190,7 +170,7 @@ public class ShopListingRuntime
 
         if (itemAsset is ConsumableData consumable && consumable.icon != null)
         {
-            tint = consumable.tintColor;
+            tint = Color.white;
             return consumable.icon;
         }
 
@@ -230,31 +210,7 @@ public class ShopListingRuntime
         }
 
         if (itemAsset is ConsumableData consumable)
-        {
-            string desc = string.IsNullOrWhiteSpace(consumable.description)
-                ? "Tactical field consumable."
-                : consumable.description.Trim();
-
-            string stats;
-            if (consumable.type == ConsumableType.Healing)
-            {
-                stats =
-                    $"HEAL AMOUNT:     +{consumable.healAmount.ToString("0", CultureInfo.InvariantCulture)} HP\n" +
-                    $"COOLDOWN:        {consumable.cooldown.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
-                    $"QUICK-SLOT CAP:  {consumable.maxQuickSlotStack}";
-            }
-            else
-            {
-                stats =
-                    $"BLAST DAMAGE:    {consumable.grenadeDamage.ToString("0", CultureInfo.InvariantCulture)}\n" +
-                    $"BLAST RADIUS:    {consumable.explosionRadius.ToString("0.0", CultureInfo.InvariantCulture)} M\n" +
-                    $"FUSE TIME:       {consumable.fuseTime.ToString("0.0", CultureInfo.InvariantCulture)} S\n" +
-                    $"COOLDOWN:        {consumable.cooldown.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
-                    $"QUICK-SLOT CAP:  {consumable.maxQuickSlotStack}";
-            }
-
-            return $"{desc}\n\n{stats}";
-        }
+            return consumable.GetShopInspectDetails();
 
         if (itemAsset is EquipmentData equipment)
             return equipment.GetShopInspectDetails();
@@ -305,17 +261,7 @@ public class ShopSellEntry
         }
 
         if (itemAsset is ConsumableData consumable)
-        {
-            switch (consumable.type)
-            {
-                case ConsumableType.Healing:
-                    return $"MEDICAL // +{consumable.healAmount.ToString("0", CultureInfo.InvariantCulture)} HP";
-                case ConsumableType.Grenade:
-                    return "ORDNANCE // HE";
-                default:
-                    return "SUPPLY // ITEM";
-            }
-        }
+            return consumable.GetShopCategoryTag();
 
         if (itemAsset is EquipmentData equipment)
             return equipment.GetShopCategoryTag();
@@ -338,17 +284,7 @@ public class ShopSellEntry
         }
 
         if (itemAsset is ConsumableData consumable)
-        {
-            switch (consumable.type)
-            {
-                case ConsumableType.Healing:
-                    return $"CD {consumable.cooldown.ToString("0.0", CultureInfo.InvariantCulture)}S  •  MAX {consumable.maxQuickSlotStack}";
-                case ConsumableType.Grenade:
-                    return $"DMG {consumable.grenadeDamage.ToString("0", CultureInfo.InvariantCulture)}  •  {consumable.explosionRadius.ToString("0.0", CultureInfo.InvariantCulture)}M BLAST";
-                default:
-                    return $"CD {consumable.cooldown.ToString("0.0", CultureInfo.InvariantCulture)}S";
-            }
-        }
+            return consumable.GetShopMetaText();
 
         if (itemAsset is EquipmentData equipment)
             return equipment.GetShopMetaText();
@@ -366,7 +302,7 @@ public class ShopSellEntry
 
         if (itemAsset is ConsumableData consumable && consumable.icon != null)
         {
-            tint = consumable.tintColor;
+            tint = Color.white;
             return consumable.icon;
         }
 
@@ -406,31 +342,7 @@ public class ShopSellEntry
         }
 
         if (itemAsset is ConsumableData consumable)
-        {
-            string desc = string.IsNullOrWhiteSpace(consumable.description)
-                ? "Tactical field consumable."
-                : consumable.description.Trim();
-
-            string stats;
-            if (consumable.type == ConsumableType.Healing)
-            {
-                stats =
-                    $"HEAL AMOUNT:     +{consumable.healAmount.ToString("0", CultureInfo.InvariantCulture)} HP\n" +
-                    $"COOLDOWN:        {consumable.cooldown.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
-                    $"QUICK-SLOT CAP:  {consumable.maxQuickSlotStack}";
-            }
-            else
-            {
-                stats =
-                    $"BLAST DAMAGE:    {consumable.grenadeDamage.ToString("0", CultureInfo.InvariantCulture)}\n" +
-                    $"BLAST RADIUS:    {consumable.explosionRadius.ToString("0.0", CultureInfo.InvariantCulture)} M\n" +
-                    $"FUSE TIME:       {consumable.fuseTime.ToString("0.0", CultureInfo.InvariantCulture)} S\n" +
-                    $"COOLDOWN:        {consumable.cooldown.ToString("0.##", CultureInfo.InvariantCulture)} S\n" +
-                    $"QUICK-SLOT CAP:  {consumable.maxQuickSlotStack}";
-            }
-
-            return $"{desc}\n\n{stats}";
-        }
+            return consumable.GetShopInspectDetails();
 
         if (itemAsset is EquipmentData equipment)
             return equipment.GetShopInspectDetails();

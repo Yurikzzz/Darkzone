@@ -189,7 +189,7 @@ public class LoadoutSlotUI : MonoBehaviour, IDropHandler, IPointerClickHandler, 
             if (iconImage != null)
             {
                 iconImage.sprite = consumable.icon;
-                iconImage.color = consumable.tintColor;
+                iconImage.color = consumable.icon != null ? Color.white : consumable.tintColor;
                 iconImage.enabled = true;
             }
             if (nameText != null)

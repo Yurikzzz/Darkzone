@@ -95,7 +95,7 @@ public class ConsumablePickup : MonoBehaviour
         {
             if (consumableData.icon != null)
                 iconRenderer.sprite = consumableData.icon;
-            iconRenderer.color = consumableData.tintColor;
+            iconRenderer.color = consumableData.icon != null ? Color.white : consumableData.tintColor;
         }
 
         if (labelText != null)

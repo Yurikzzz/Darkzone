@@ -680,7 +680,7 @@ public class LootChest : MonoBehaviour
             cIconObj.transform.localScale = new Vector3(consumableIconScale, consumableIconScale, 1f);
             SpriteRenderer cIconRenderer = cIconObj.AddComponent<SpriteRenderer>();
             cIconRenderer.sprite = consumable.icon;
-            cIconRenderer.color = consumable.tintColor;
+            cIconRenderer.color = consumable.icon != null ? Color.white : consumable.tintColor;
             cIconRenderer.sortingOrder = 31;
 
             // Floating World-Space Label

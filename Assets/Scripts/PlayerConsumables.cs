@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -19,14 +18,24 @@ public class PlayerConsumables : MonoBehaviour
     [Tooltip("Global cooldown between using consumables in seconds.")]
     [SerializeField] private float globalCooldown = 0.5f;
 
+    [Header("VFX")]
+    [Tooltip("World-space scale multiplier for the procedural healing VFX.")]
+    [SerializeField] private float healVfxScale = 0.7f;
+
     private PlayerHealth playerHealth;
     private PlayerInventory inventory;
+    private SpriteRenderer playerSpriteRenderer;
     private float lastUseTime = -10f;
+
+    public PlayerHealth PlayerHealth => playerHealth != null ? playerHealth : (playerHealth = GetComponent<PlayerHealth>());
+    public SpriteRenderer PlayerSpriteRenderer => playerSpriteRenderer != null ? playerSpriteRenderer : (playerSpriteRenderer = GetComponent<SpriteRenderer>());
+    public float HealVfxScale => healVfxScale;
 
     private void Awake()
     {
         playerHealth = GetComponent<PlayerHealth>();
         inventory = GetComponent<PlayerInventory>();
+        playerSpriteRenderer = GetComponent<SpriteRenderer>();
     }
 
     private void Start()
@@ -118,7 +127,7 @@ public class PlayerConsumables : MonoBehaviour
         for (int i = 0; i < quickSlots.Count; i++)
         {
             ConsumableStack slot = quickSlots[i];
-            if (slot != null && !slot.IsEmpty && slot.item.type == type)
+            if (slot != null && !slot.IsEmpty && slot.item.Type == type)
             {
                 return UseSlot(i);
             }
@@ -129,84 +138,6 @@ public class PlayerConsumables : MonoBehaviour
 
     private bool ExecuteConsumableEffect(ConsumableData item)
     {
-        switch (item.type)
-        {
-            case ConsumableType.Healing:
-                return ApplyHealing(item);
-
-            case ConsumableType.Grenade:
-                return ThrowGrenade(item);
-
-            default:
-                return false;
-        }
-    }
-
-    private bool ApplyHealing(ConsumableData item)
-    {
-        if (playerHealth == null)
-            playerHealth = GetComponent<PlayerHealth>();
-
-        if (playerHealth == null) return false;
-
-        // Heal player
-        playerHealth.Heal(item.healAmount);
-
-        // Visual flash / floating heal indicator (only during play mode)
-        if (Application.isPlaying)
-            StartCoroutine(HealVisualEffect(item.healEffectColor));
-        return true;
-    }
-
-    private bool ThrowGrenade(ConsumableData item)
-    {
-        Vector2 mousePos = Camera.main != null
-            ? (Vector2)Camera.main.ScreenToWorldPoint(Input.mousePosition)
-            : (Vector2)transform.position + Vector2.right;
-
-        GameObject grenadeObj = new GameObject($"Thrown_{item.consumableName}");
-        ThrownGrenade grenade = grenadeObj.AddComponent<ThrownGrenade>();
-        grenade.Initialize(item, transform.position, mousePos);
-
-        return true;
-    }
-
-    private IEnumerator HealVisualEffect(Color color)
-    {
-        GameObject fx = new GameObject("HealFlashFX");
-        fx.transform.position = transform.position;
-        fx.transform.SetParent(transform, true);
-
-        SpriteRenderer sr = fx.AddComponent<SpriteRenderer>();
-        // Use a simple circle/cross sprite
-        Texture2D tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
-        for (int y = 0; y < 32; y++)
-        {
-            for (int x = 0; x < 32; x++)
-            {
-                float dist = Vector2.Distance(new Vector2(x, y), new Vector2(16, 16));
-                float a = Mathf.Clamp01((16f - dist) / 2f);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-            }
-        }
-        tex.Apply();
-        sr.sprite = Sprite.Create(tex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 16f);
-        sr.color = color;
-        sr.sortingOrder = 20;
-
-        float duration = 0.35f;
-        float elapsed = 0f;
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            fx.transform.localScale = Vector3.Lerp(new Vector3(0.5f, 0.5f, 1f), new Vector3(1.8f, 1.8f, 1f), t);
-            Color c = color;
-            c.a = Mathf.Lerp(color.a, 0f, t);
-            sr.color = c;
-            yield return null;
-        }
-
-        Destroy(fx);
+        return item != null && item.Use(this);
     }
 }
