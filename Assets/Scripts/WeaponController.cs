@@ -338,7 +338,7 @@ public class WeaponController : MonoBehaviour
 
                 endPoint = hit.point;
 
-                IDamageable damageable = hit.collider.GetComponent<IDamageable>();
+                IDamageable damageable = hit.collider.GetComponent<IDamageable>() ?? hit.collider.GetComponentInParent<IDamageable>();
                 if (damageable != null)
                     damageable.TakeDamage(weaponData.damage);
 

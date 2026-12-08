@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -105,6 +106,9 @@ public class ThrownGrenade : MonoBehaviour
 
         // 1. Detect targets in blast radius
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, radius);
+        HashSet<IDamageable> damagedTargets = new HashSet<IDamageable>();
+        HashSet<EnemyMovement> knockedEnemies = new HashSet<EnemyMovement>();
+
         foreach (Collider2D hit in hits)
         {
             if (hit == null) continue;
@@ -115,23 +119,33 @@ public class ThrownGrenade : MonoBehaviour
             IDamageable damageable = hit.GetComponent<IDamageable>() ?? hit.GetComponentInParent<IDamageable>();
             if (damageable != null)
             {
-                float dist = Vector2.Distance(transform.position, hit.transform.position);
-                // Linear falloff: 100% damage at center down to 50% damage at edge
-                float falloff = Mathf.Clamp01(1f - (dist / radius) * 0.5f);
-                damageable.TakeDamage(maxDamage * falloff);
+                IDamageable targetKey = (damageable is EnemyHitbox hitbox && hitbox.TargetEnemy != null)
+                    ? hitbox.TargetEnemy
+                    : damageable;
+
+                if (damagedTargets.Add(targetKey))
+                {
+                    float dist = Vector2.Distance(transform.position, hit.transform.position);
+                    // Linear falloff: 100% damage at center down to 50% damage at edge
+                    float falloff = Mathf.Clamp01(1f - (dist / radius) * 0.5f);
+                    damageable.TakeDamage(maxDamage * falloff);
+                }
             }
 
             // Apply knockback to enemies
             EnemyMovement em = hit.GetComponent<EnemyMovement>() ?? hit.GetComponentInParent<EnemyMovement>();
             if (em != null)
             {
-                Vector2 knockDir = ((Vector2)hit.transform.position - (Vector2)transform.position).normalized;
-                if (knockDir == Vector2.zero) knockDir = Random.insideUnitCircle.normalized;
-                em.ApplyKnockback(knockDir, knockbackForce, 0.3f);
+                if (knockedEnemies.Add(em))
+                {
+                    Vector2 knockDir = ((Vector2)em.transform.position - (Vector2)transform.position).normalized;
+                    if (knockDir == Vector2.zero) knockDir = Random.insideUnitCircle.normalized;
+                    em.ApplyKnockback(knockDir, knockbackForce, 0.3f);
+                }
             }
             else
             {
-                Rigidbody2D rb = hit.GetComponent<Rigidbody2D>();
+                Rigidbody2D rb = hit.GetComponent<Rigidbody2D>() ?? hit.GetComponentInParent<Rigidbody2D>();
                 if (rb != null)
                 {
                     Vector2 knockDir = ((Vector2)hit.transform.position - (Vector2)transform.position).normalized;

@@ -10,14 +10,25 @@ public class EnemyHealthBar : MonoBehaviour
     {
         if (enemy == null) return;
         enemy.OnHealthChanged += UpdateBar;
+        enemy.OnDeath += HandleDeath;
         // Sync immediately in case Enemy.Start() already fired before we subscribed
         UpdateBar(enemy.CurrentHealth, enemy.MaxHealth);
+        if (!enemy.IsAlive)
+            HandleDeath();
     }
 
     private void OnDisable()
     {
         if (enemy != null)
+        {
             enemy.OnHealthChanged -= UpdateBar;
+            enemy.OnDeath -= HandleDeath;
+        }
+    }
+
+    private void HandleDeath()
+    {
+        gameObject.SetActive(false);
     }
 
     private void UpdateBar(float current, float max)

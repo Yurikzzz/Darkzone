@@ -15,6 +15,8 @@ public class EnemyAttack : MonoBehaviour
 
     // Read by EnemyMovement to freeze position during wind-up
     public bool IsAttacking => _isAttacking;
+    public float WindUpDuration => windUpDuration;
+    public Vector2 AttackDirection { get; private set; }
 
     private bool _isAttacking;
     private float windUpTimer;
@@ -23,12 +25,31 @@ public class EnemyAttack : MonoBehaviour
     private Transform attackIndicator;
     private Transform fillTransform;
     private Transform player;
+    private Enemy enemy;
 
     private const float BORDER_THICKNESS = 0.04f;
 
     private void Awake()
     {
+        enemy = GetComponent<Enemy>();
         CreateVisuals();
+    }
+
+    private void OnEnable()
+    {
+        if (enemy != null)
+            enemy.OnDeath += HandleDeath;
+    }
+
+    private void OnDisable()
+    {
+        if (enemy != null)
+            enemy.OnDeath -= HandleDeath;
+    }
+
+    private void HandleDeath()
+    {
+        CancelAttack();
     }
 
     private void Start()
@@ -105,6 +126,8 @@ public class EnemyAttack : MonoBehaviour
 
     private void Update()
     {
+        if (enemy != null && !enemy.IsAlive) return;
+
         if (cooldownTimer > 0f)
             cooldownTimer -= Time.deltaTime;
 
@@ -134,6 +157,9 @@ public class EnemyAttack : MonoBehaviour
     /// <summary>Attempts to start an attack using the specified obstacle mask for line-of-sight checks.</summary>
     public void TryAttack(LayerMask obstacleMask)
     {
+        if (enemy != null && !enemy.IsAlive)
+            return;
+
         if (_isAttacking || cooldownTimer > 0f)
             return;
 
@@ -174,6 +200,7 @@ public class EnemyAttack : MonoBehaviour
 
         // Aim the indicator toward the player
         Vector2 dir = ((Vector2)player.position - (Vector2)transform.position).normalized;
+        AttackDirection = dir;
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
 
         attackIndicator.position = (Vector2)transform.position + dir * hitboxOffset;

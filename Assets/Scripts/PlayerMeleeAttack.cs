@@ -281,11 +281,15 @@ public class PlayerMeleeAttack : MonoBehaviour
 
                 if (Mathf.Abs(angleDelta) <= arcAngle * 0.55f)
                 {
-                    IDamageable damageable = col.GetComponent<IDamageable>();
-                    if (damageable != null && hitTargets.Add(damageable))
+                    IDamageable damageable = col.GetComponent<IDamageable>() ?? col.GetComponentInParent<IDamageable>();
+                    IDamageable targetKey = (damageable is EnemyHitbox hitbox && hitbox.TargetEnemy != null)
+                        ? hitbox.TargetEnemy
+                        : damageable;
+
+                    if (damageable != null && hitTargets.Add(targetKey))
                     {
                         damageable.TakeDamage(damage);
-                        OnMeleeHit?.Invoke(damageable, damage);
+                        OnMeleeHit?.Invoke(targetKey, damage);
 
                         // Calculate knockback direction away from the player
                         Vector2 knockbackDir = ((Vector2)col.transform.position - origin).normalized;
@@ -298,14 +302,14 @@ public class PlayerMeleeAttack : MonoBehaviour
                         }
 
                         // Apply knockback to EnemyMovement if present
-                        EnemyMovement enemyMovement = col.GetComponent<EnemyMovement>();
+                        EnemyMovement enemyMovement = col.GetComponent<EnemyMovement>() ?? col.GetComponentInParent<EnemyMovement>();
                         if (enemyMovement != null)
                         {
                             enemyMovement.ApplyKnockback(knockbackDir, knockbackForce, knockbackDuration);
                         }
                         else
                         {
-                            Rigidbody2D colRb = col.GetComponent<Rigidbody2D>();
+                            Rigidbody2D colRb = col.GetComponent<Rigidbody2D>() ?? col.GetComponentInParent<Rigidbody2D>();
                             if (colRb != null)
                             {
                                 colRb.AddForce(knockbackDir * knockbackForce, ForceMode2D.Impulse);

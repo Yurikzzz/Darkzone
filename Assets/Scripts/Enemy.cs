@@ -6,14 +6,18 @@ public class Enemy : MonoBehaviour, IDamageable
     [Header("Stats")]
     [SerializeField] private float maxHealth = 50f;
 
+    [Header("Death")]
+    [SerializeField] private float deathDestroyDelay = 1f;
+
     private float currentHealth;
+    private bool isDead;
 
     public event Action<float, float> OnHealthChanged;
     public event Action OnDeath;
 
     public float CurrentHealth => currentHealth;
     public float MaxHealth => maxHealth;
-    public bool IsAlive => currentHealth > 0f;
+    public bool IsAlive => !isDead && currentHealth > 0f;
 
     protected virtual void Awake()
     {
@@ -59,6 +63,9 @@ public class Enemy : MonoBehaviour, IDamageable
 
     protected virtual void Die()
     {
+        if (isDead) return;
+        isDead = true;
+
         OnDeath?.Invoke();
 
         if (GetComponent<EnemyLootDropper>() == null)
@@ -73,7 +80,50 @@ public class Enemy : MonoBehaviour, IDamageable
             }
         }
 
-        Destroy(gameObject);
+        DisableCombatAndPhysicsOnDeath();
+
+        float destroyDelay = 0f;
+        if (TryGetComponent<EnemyAnimation>(out var enemyAnim))
+        {
+            destroyDelay = enemyAnim.GetDeathDuration(deathDestroyDelay);
+        }
+        else if (TryGetComponent<Animator>(out var anim) && anim.runtimeAnimatorController != null)
+        {
+            destroyDelay = deathDestroyDelay;
+        }
+
+        if (destroyDelay > 0f)
+            Destroy(gameObject, destroyDelay);
+        else
+            Destroy(gameObject);
+    }
+
+    private void DisableCombatAndPhysicsOnDeath()
+    {
+        if (TryGetComponent<EnemyAttack>(out var enemyAttack))
+        {
+            enemyAttack.CancelAttack();
+            enemyAttack.enabled = false;
+        }
+
+        if (TryGetComponent<EnemyMovement>(out var enemyMovement))
+        {
+            enemyMovement.enabled = false;
+        }
+
+        if (TryGetComponent<Rigidbody2D>(out var rb))
+        {
+            rb.linearVelocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+            rb.simulated = false;
+        }
+
+        Collider2D[] colliders = GetComponentsInChildren<Collider2D>();
+        foreach (Collider2D col in colliders)
+        {
+            if (col != null)
+                col.enabled = false;
+        }
     }
 }
 
