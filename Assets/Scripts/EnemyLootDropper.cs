@@ -36,11 +36,32 @@ public class EnemyLootDropper : MonoBehaviour
     [Min(1)]
     [SerializeField] private int coinValue = 1;
 
+    [Header("Scatter")]
     [Tooltip("Scatter pop speed applied to dropped coins.")]
     [SerializeField] private float coinPopForce = 2.4f;
 
+    [Header("Gear Drop Settings (Weapons & Vests)")]
+    [Tooltip("Constant probability of dropping a Weapon or Vest on death across all waves.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float gearDropChance = 0.20f;
+
+    [Tooltip("Chance that a gear drop is a Vest instead of a Weapon (0.5 = 50% Vest / 50% Weapon). Masks are never dropped.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float armorDropWeight = 0.50f;
+
+    [Tooltip("Scatter pop speed applied to dropped weapons and vests.")]
+    [SerializeField] private float gearPopForce = 2.6f;
+
+    [Tooltip("Weapons eligible to drop from enemies (Pistol excluded by default).")]
+    [SerializeField] private List<WeaponData> weaponDropPool = new List<WeaponData>();
+
+    [Tooltip("Armor Vests eligible to drop from enemies (Masks are excluded).")]
+    [SerializeField] private List<EquipmentData> vestDropPool = new List<EquipmentData>();
+
     private Enemy enemy;
     private bool hasDropped;
+    private int spawnedWave = 1;
+    private ZoneData spawnedZone;
 
     public float DropChance
     {
@@ -59,6 +80,15 @@ public class EnemyLootDropper : MonoBehaviour
         dropChance = Mathf.Clamp01(dropChance + consumableDropChanceBonus);
     }
 
+    /// <summary>
+    /// Stores the wave number and sector ZoneData that spawned this enemy for loot rarity rolling.
+    /// </summary>
+    public void SetWaveContext(int wave, ZoneData zone)
+    {
+        spawnedWave = Mathf.Max(1, wave);
+        spawnedZone = zone;
+    }
+
     private void Awake()
     {
         enemy = GetComponent<Enemy>();
@@ -71,6 +101,16 @@ public class EnemyLootDropper : MonoBehaviour
         if (dropPool == null || dropPool.Count == 0)
         {
             LoadDefaultDropPool();
+        }
+
+        if (weaponDropPool == null || weaponDropPool.Count == 0)
+        {
+            LoadDefaultWeaponPool();
+        }
+
+        if (vestDropPool == null || vestDropPool.Count == 0)
+        {
+            LoadDefaultVestPool();
         }
     }
 
@@ -95,12 +135,45 @@ public class EnemyLootDropper : MonoBehaviour
         }
     }
 
+    private void LoadDefaultWeaponPool()
+    {
+        weaponDropPool = new List<WeaponData>();
+        WeaponData[] allWeapons = Resources.FindObjectsOfTypeAll<WeaponData>();
+        foreach (var w in allWeapons)
+        {
+            if (w != null && !w.isRuntimeInstance && !w.name.ToLower().Contains("pistol") && !weaponDropPool.Contains(w))
+            {
+                weaponDropPool.Add(w);
+            }
+        }
+    }
+
+    private void LoadDefaultVestPool()
+    {
+        vestDropPool = new List<EquipmentData>();
+
+        EquipmentData[] resourceEquipment = Resources.LoadAll<EquipmentData>("Equipment");
+        foreach (var eq in resourceEquipment)
+        {
+            if (eq != null && !eq.isRuntimeInstance && eq.slotType == EquipmentSlotType.Vest && !vestDropPool.Contains(eq))
+                vestDropPool.Add(eq);
+        }
+
+        EquipmentData[] allEquipment = Resources.FindObjectsOfTypeAll<EquipmentData>();
+        foreach (var eq in allEquipment)
+        {
+            if (eq != null && !eq.isRuntimeInstance && eq.slotType == EquipmentSlotType.Vest && !vestDropPool.Contains(eq))
+                vestDropPool.Add(eq);
+        }
+    }
+
     private void HandleDeath()
     {
         if (hasDropped) return;
         hasDropped = true;
 
         DropCoins();
+        TryDropGear();
 
         if (dropPool == null || dropPool.Count == 0)
         {
@@ -114,6 +187,91 @@ public class EnemyLootDropper : MonoBehaviour
         {
             DropItem();
         }
+    }
+
+    private void TryDropGear()
+    {
+        if (gearDropChance <= 0f || Random.value > gearDropChance)
+            return;
+
+        if (weaponDropPool == null || weaponDropPool.Count == 0)
+            LoadDefaultWeaponPool();
+
+        if (vestDropPool == null || vestDropPool.Count == 0)
+            LoadDefaultVestPool();
+
+        // Filter out any accidentally assigned Masks or Pistols
+        List<EquipmentData> validVests = vestDropPool.FindAll(e => e != null && e.slotType == EquipmentSlotType.Vest);
+        List<WeaponData> validWeapons = weaponDropPool.FindAll(w => w != null && !w.name.ToLower().Contains("pistol"));
+
+        if (validVests.Count == 0 && validWeapons.Count == 0)
+            return;
+
+        ZoneData activeZone = spawnedZone != null
+            ? spawnedZone
+            : (DarkzoneManager.Instance != null ? DarkzoneManager.Instance.CurrentZone : null);
+
+        int wave = spawnedWave > 0
+            ? spawnedWave
+            : (DarkzoneWaveManager.Instance != null ? Mathf.Max(1, DarkzoneWaveManager.Instance.CurrentWave) : 1);
+
+        LootRarity rolledRarity = activeZone != null
+            ? activeZone.RollWaveEnemyRarity(wave)
+            : LootRarityUtility.RollWaveRarity(wave, 20, 42f, 30f, 17f, 8f, 3f);
+
+        Vector2 randomDir = Random.insideUnitCircle.normalized;
+        if (randomDir == Vector2.zero) randomDir = Vector2.up;
+
+        bool chooseArmor = Random.value < armorDropWeight;
+        if (chooseArmor && validVests.Count > 0)
+        {
+            EquipmentData vestTemplate = PickVestForRarity(validVests, rolledRarity);
+            if (vestTemplate != null)
+            {
+                LootPickup.SpawnEquipment(transform.position, vestTemplate.CreateRuntimeInstance(), randomDir, gearPopForce);
+                return;
+            }
+        }
+
+        if (validWeapons.Count > 0)
+        {
+            WeaponData weaponTemplate = validWeapons[Random.Range(0, validWeapons.Count)];
+            if (weaponTemplate != null)
+            {
+                LootPickup.SpawnWeapon(transform.position, weaponTemplate.CreateRuntimeInstance(rolledRarity), randomDir, gearPopForce);
+                return;
+            }
+        }
+
+        if (validVests.Count > 0)
+        {
+            EquipmentData fallbackVest = PickVestForRarity(validVests, rolledRarity);
+            if (fallbackVest != null)
+                LootPickup.SpawnEquipment(transform.position, fallbackVest.CreateRuntimeInstance(), randomDir, gearPopForce);
+        }
+    }
+
+    private static EquipmentData PickVestForRarity(List<EquipmentData> vests, LootRarity targetRarity)
+    {
+        List<EquipmentData> exactMatches = vests.FindAll(v => v != null && v.rarity == targetRarity);
+        if (exactMatches.Count > 0)
+            return exactMatches[Random.Range(0, exactMatches.Count)];
+
+        // Fallback: pick closest rarity vest without exceeding target if possible
+        EquipmentData best = null;
+        int bestDiff = int.MaxValue;
+        for (int i = 0; i < vests.Count; i++)
+        {
+            EquipmentData candidate = vests[i];
+            if (candidate == null) continue;
+            int diff = Mathf.Abs((int)candidate.rarity - (int)targetRarity);
+            if (diff < bestDiff)
+            {
+                bestDiff = diff;
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     private void DropCoins()

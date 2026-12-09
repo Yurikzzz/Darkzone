@@ -50,6 +50,7 @@ public static class HUDUISetupBuilder
         public Sprite circleDot;
         public Sprite iconCrosshair;
         public Sprite iconCoins;
+        public Sprite iconRadar;
     }
 
     [MenuItem("Tools/Darkzone/Build In-Game HUD")]
@@ -112,6 +113,7 @@ public static class HUDUISetupBuilder
         assets.rounded3Px = GenerateSprite("ui_rounded_3px", 24, 24, new Vector4(5f, 5f, 5f, 5f), DrawRoundedRect3Px);
         assets.rounded1Px = GenerateSprite("ui_rounded_1px", 16, 16, new Vector4(3f, 3f, 3f, 3f), DrawRoundedRect1Px);
         assets.iconCoins = GenerateSprite("icon_coins", 64, 64, Vector4.zero, DrawCoinsIcon);
+        assets.iconRadar = GenerateSprite("icon_radar", 64, 64, Vector4.zero, DrawRadarIcon);
 
         assets.circleDot = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + "/ui_circle_dot.png");
         assets.iconCrosshair = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + "/icon_crosshair.png");
@@ -258,6 +260,29 @@ public static class HUDUISetupBuilder
         return px;
     }
 
+    private static Color[] DrawRadarIcon(int w, int h)
+    {
+        Color[] px = BlankPixels(w, h);
+        float stroke = 2.0f;
+        Vector2 c = new Vector2(32f, 32f);
+
+        PaintCoverage(px, w, h, (x, y) =>
+        {
+            Vector2 p = new Vector2(x, y);
+            float dist = (p - c).magnitude;
+            float outerRing = Mathf.Abs(dist - 22f);
+            float midRing = Mathf.Abs(dist - 12f);
+            float centerDot = dist - 2.6f;
+            float sweepLine = SdSegment(p, c, c + new Vector2(15.5f, 15.5f));
+            float blip = (p - (c + new Vector2(-8f, 9f))).magnitude - 2.4f;
+
+            float d = Mathf.Min(outerRing, midRing);
+            d = Mathf.Min(d, sweepLine);
+            return Mathf.Min(d - stroke, Mathf.Min(centerDot, blip));
+        });
+        return px;
+    }
+
     // =====================================================================
     // Prefab: Assets/Prefabs/UI/HUDConsumableSlot.prefab
     // =====================================================================
@@ -376,6 +401,9 @@ public static class HUDUISetupBuilder
 
         // 2. Top-Right: CoinCounter (CREDITS)
         TextMeshProUGUI coinValueText = BuildCoinCounter(hudRoot, assets);
+
+        // 2b. Top-Center: WaveIndicator & WaveIncomingPopup (HUDUI.pen IB5cV & UiE4d)
+        BuildWaveHUD(hudRoot, canvasObj, assets);
 
         // 3. Bottom-Left: HealthBarModule (01 // VITALS)
         BuildHealthModule(hudRoot, assets);
@@ -945,6 +973,243 @@ public static class HUDUISetupBuilder
         so.FindProperty("cancelHintText").objectReferenceValue = cancelHint;
         so.FindProperty("progressPercentText").objectReferenceValue = progressPct;
         so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void BuildWaveHUD(RectTransform hudRoot, GameObject canvasObj, HUDAssets assets)
+    {
+        // ── 1. Wave Indicator (IB5cV) ────────────────────────────────────
+        RectTransform indBorder = NewRect("WaveIndicator", hudRoot);
+        indBorder.anchorMin = new Vector2(0.5f, 1f);
+        indBorder.anchorMax = new Vector2(0.5f, 1f);
+        indBorder.pivot = new Vector2(0.5f, 1f);
+        indBorder.anchoredPosition = new Vector2(0f, -36f);
+        AddRoundedImage(indBorder.gameObject, assets.rounded4Px, BorderSubtle);
+
+        HorizontalLayoutGroup indHlg = indBorder.gameObject.AddComponent<HorizontalLayoutGroup>();
+        indHlg.padding = new RectOffset(12, 16, 8, 8);
+        indHlg.spacing = 12f;
+        indHlg.childAlignment = TextAnchor.MiddleLeft;
+        indHlg.childControlWidth = true;
+        indHlg.childControlHeight = true;
+        indHlg.childForceExpandWidth = false;
+        indHlg.childForceExpandHeight = false;
+
+        ContentSizeFitter indFitter = indBorder.gameObject.AddComponent<ContentSizeFitter>();
+        indFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        indFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        RectTransform indFill = NewRect("Fill", indBorder);
+        Stretch(indFill, 1f, 1f, 1f, 1f);
+        AddRoundedImage(indFill.gameObject, assets.rounded4Px, BgSurface);
+        indFill.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+
+        RectTransform indAccentRt = NewRect("AccentBar", indBorder);
+        Image indAccentImg = AddRoundedImage(indAccentRt.gameObject, assets.rounded1Px, AccentGreen);
+        SetLE(indAccentRt.gameObject, 2f, 28f, 0f, 0f);
+
+        RectTransform iconBoxBorder = NewRect("WaveIconBoxBorder", indBorder);
+        AddRoundedImage(iconBoxBorder.gameObject, assets.rounded3Px, BorderSubtle);
+        SetLE(iconBoxBorder.gameObject, 28f, 28f, 0f, 0f);
+
+        RectTransform iconBoxFill = NewRect("WaveIconBoxFill", iconBoxBorder);
+        Stretch(iconBoxFill, 1f, 1f, 1f, 1f);
+        AddRoundedImage(iconBoxFill.gameObject, assets.rounded3Px, BgInset);
+
+        RectTransform iconRt = NewRect("WaveIcon", iconBoxFill);
+        iconRt.anchorMin = new Vector2(0.5f, 0.5f);
+        iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+        iconRt.pivot = new Vector2(0.5f, 0.5f);
+        iconRt.sizeDelta = new Vector2(14f, 14f);
+        Image waveIconImg = iconRt.gameObject.AddComponent<Image>();
+        waveIconImg.sprite = assets.iconRadar;
+        waveIconImg.color = AccentGreen;
+        waveIconImg.preserveAspect = true;
+        waveIconImg.raycastTarget = false;
+
+        RectTransform waveInfo = NewRect("WaveInfo", indBorder);
+        AddLayout(waveInfo.gameObject, true, 2f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleLeft);
+        SetLE(waveInfo.gameObject, -1f, -1f, 0f, 0f);
+
+        TextMeshProUGUI waveLabel = NewText("WaveLabel", waveInfo, "CURRENT WAVE", 9f, TextMuted, TextAlignmentOptions.MidlineLeft, assets.monoRegular);
+        waveLabel.characterSpacing = 4.8f;
+        waveLabel.overflowMode = TextOverflowModes.Overflow;
+        SetLE(waveLabel.gameObject, -1f, 13f, 0f, 0f);
+
+        RectTransform valueRow = NewRect("WaveValueRow", waveInfo);
+        AddLayout(valueRow.gameObject, false, 8f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleLeft);
+        SetLE(valueRow.gameObject, -1f, 20f, 0f, 0f);
+
+        TextMeshProUGUI waveNumber = NewText("WaveNumber", valueRow, "WAVE 01", 14f, TextPrimary, TextAlignmentOptions.MidlineLeft, assets.monoSemiBold);
+        waveNumber.characterSpacing = 3.2f;
+        waveNumber.overflowMode = TextOverflowModes.Overflow;
+        SetLE(waveNumber.gameObject, -1f, 20f, 0f, 0f);
+
+        TextMeshProUGUI waveStatus = NewText("WaveStatus", valueRow, "6 HOSTILES", 11f, TextMuted, TextAlignmentOptions.MidlineLeft, assets.monoSemiBold);
+        waveStatus.overflowMode = TextOverflowModes.Overflow;
+        SetLE(waveStatus.gameObject, -1f, 16f, 0f, 0f);
+
+        indBorder.gameObject.SetActive(false);
+
+        // ── 2. Wave Incoming Popup (UiE4d) ───────────────────────────────
+        RectTransform popupBorder = NewRect("WaveIncomingPopup", hudRoot);
+        popupBorder.anchorMin = new Vector2(0.5f, 1f);
+        popupBorder.anchorMax = new Vector2(0.5f, 1f);
+        popupBorder.pivot = new Vector2(0.5f, 1f);
+        popupBorder.anchoredPosition = new Vector2(0f, -124f);
+        popupBorder.sizeDelta = new Vector2(340f, 108f);
+        AddRoundedImage(popupBorder.gameObject, assets.rounded4Px, BorderSubtle);
+
+        CanvasGroup popupCg = popupBorder.gameObject.AddComponent<CanvasGroup>();
+        popupCg.alpha = 0f;
+        popupCg.interactable = false;
+        popupCg.blocksRaycasts = false;
+
+        VerticalLayoutGroup popupVlg = popupBorder.gameObject.AddComponent<VerticalLayoutGroup>();
+        popupVlg.padding = new RectOffset(16, 16, 12, 14);
+        popupVlg.spacing = 10f;
+        popupVlg.childAlignment = TextAnchor.UpperLeft;
+        popupVlg.childControlWidth = true;
+        popupVlg.childControlHeight = true;
+        popupVlg.childForceExpandWidth = true;
+        popupVlg.childForceExpandHeight = false;
+
+        ContentSizeFitter popupFitter = popupBorder.gameObject.AddComponent<ContentSizeFitter>();
+        popupFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+        popupFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        RectTransform popupFill = NewRect("Fill", popupBorder);
+        Stretch(popupFill, 1f, 1f, 1f, 1f);
+        AddRoundedImage(popupFill.gameObject, assets.rounded4Px, BgSurface);
+        popupFill.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+
+        // Popup Header
+        RectTransform popupHeader = NewRect("PopupHeader", popupBorder);
+        SetLE(popupHeader.gameObject, 0f, 18f, 1f, 0f);
+        AddLayout(popupHeader.gameObject, false, 8f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleLeft);
+
+        RectTransform alertGroup = NewRect("AlertGroup", popupHeader);
+        SetLE(alertGroup.gameObject, 0f, 18f, 1f, 0f);
+        AddLayout(alertGroup.gameObject, false, 8f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleLeft);
+
+        RectTransform alertDotRt = NewRect("AlertDot", alertGroup);
+        Image alertDotImg = alertDotRt.gameObject.AddComponent<Image>();
+        alertDotImg.sprite = assets.circleDot;
+        alertDotImg.color = AccentGreen;
+        alertDotImg.raycastTarget = false;
+        SetLE(alertDotRt.gameObject, 6f, 6f, 0f, 0f);
+
+        TextMeshProUGUI alertLabel = NewText("AlertLabel", alertGroup, "INCOMING // ALERT", 9f, AccentGreen, TextAlignmentOptions.MidlineLeft, assets.monoSemiBold);
+        alertLabel.characterSpacing = 4.8f;
+        alertLabel.overflowMode = TextOverflowModes.Overflow;
+        SetLE(alertLabel.gameObject, -1f, 14f, 0f, 0f);
+
+        RectTransform phaseBadge = NewRect("PhaseBadge", popupHeader);
+        AddRoundedImage(phaseBadge.gameObject, assets.rounded3Px, BorderSubtle);
+        HorizontalLayoutGroup badgeHlg = phaseBadge.gameObject.AddComponent<HorizontalLayoutGroup>();
+        badgeHlg.padding = new RectOffset(8, 8, 3, 3);
+        badgeHlg.childAlignment = TextAnchor.MiddleCenter;
+        badgeHlg.childControlWidth = true;
+        badgeHlg.childControlHeight = true;
+        badgeHlg.childForceExpandWidth = false;
+        badgeHlg.childForceExpandHeight = false;
+        SetLE(phaseBadge.gameObject, -1f, 18f, 0f, 0f);
+
+        RectTransform badgeFill = NewRect("Fill", phaseBadge);
+        Stretch(badgeFill, 1f, 1f, 1f, 1f);
+        AddRoundedImage(badgeFill.gameObject, assets.rounded3Px, BgInset);
+        badgeFill.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+
+        TextMeshProUGUI phaseText = NewText("PhaseText", phaseBadge, "PREP PHASE", 9f, TextSecondary, TextAlignmentOptions.Center, assets.monoRegular);
+        phaseText.characterSpacing = 4f;
+        phaseText.overflowMode = TextOverflowModes.Overflow;
+        SetLE(phaseText.gameObject, -1f, 12f, 0f, 0f);
+
+        // Popup Body
+        RectTransform popupBody = NewRect("PopupBody", popupBorder);
+        SetLE(popupBody.gameObject, 0f, 44f, 1f, 0f);
+        AddLayout(popupBody.gameObject, false, 12f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleLeft);
+
+        RectTransform nextWaveGroup = NewRect("NextWaveGroup", popupBody);
+        SetLE(nextWaveGroup.gameObject, 0f, 40f, 1f, 0f);
+        AddLayout(nextWaveGroup.gameObject, false, 10f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleLeft);
+
+        RectTransform bodyAccentRt = NewRect("AccentBar", nextWaveGroup);
+        AddRoundedImage(bodyAccentRt.gameObject, assets.rounded1Px, AccentGreen);
+        SetLE(bodyAccentRt.gameObject, 2f, 32f, 0f, 0f);
+
+        RectTransform nextWaveText = NewRect("NextWaveText", nextWaveGroup);
+        AddLayout(nextWaveText.gameObject, true, 2f, new RectOffset(0, 0, 0, 0), TextAnchor.MiddleLeft);
+        SetLE(nextWaveText.gameObject, 0f, 38f, 1f, 0f);
+
+        TextMeshProUGUI nextLabel = NewText("NextLabel", nextWaveText, "NEXT THREAT", 9f, TextMuted, TextAlignmentOptions.MidlineLeft, assets.monoRegular);
+        nextLabel.characterSpacing = 4f;
+        nextLabel.overflowMode = TextOverflowModes.Overflow;
+        SetLE(nextLabel.gameObject, -1f, 13f, 0f, 0f);
+
+        TextMeshProUGUI nextWaveNum = NewText("NextWaveNumber", nextWaveText, "WAVE 01", 18f, TextPrimary, TextAlignmentOptions.MidlineLeft, assets.monoSemiBold);
+        nextWaveNum.characterSpacing = 3.2f;
+        nextWaveNum.overflowMode = TextOverflowModes.Overflow;
+        SetLE(nextWaveNum.gameObject, -1f, 23f, 0f, 0f);
+
+        RectTransform countdownBox = NewRect("CountdownBox", popupBody);
+        AddRoundedImage(countdownBox.gameObject, assets.rounded3Px, BorderSubtle);
+        AddLayout(countdownBox.gameObject, true, 1f, new RectOffset(12, 12, 6, 6), TextAnchor.MiddleRight);
+        SetLE(countdownBox.gameObject, -1f, 44f, 0f, 0f);
+
+        RectTransform countdownFillBg = NewRect("Fill", countdownBox);
+        Stretch(countdownFillBg, 1f, 1f, 1f, 1f);
+        AddRoundedImage(countdownFillBg.gameObject, assets.rounded3Px, BgInset);
+        countdownFillBg.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+
+        TextMeshProUGUI countdownLbl = NewText("CountdownLabel", countdownBox, "T-MINUS", 8f, TextMuted, TextAlignmentOptions.MidlineRight, assets.monoRegular);
+        countdownLbl.characterSpacing = 4.8f;
+        countdownLbl.overflowMode = TextOverflowModes.Overflow;
+        SetLE(countdownLbl.gameObject, -1f, 11f, 0f, 0f);
+
+        TextMeshProUGUI countdownVal = NewText("CountdownValue", countdownBox, "00:05", 18f, AccentGreen, TextAlignmentOptions.MidlineRight, assets.monoSemiBold);
+        countdownVal.characterSpacing = 2f;
+        countdownVal.overflowMode = TextOverflowModes.Overflow;
+        SetLE(countdownVal.gameObject, -1f, 22f, 0f, 0f);
+
+        // Countdown Track (4px high)
+        RectTransform trackBorder = NewRect("CountdownTrack", popupBorder);
+        AddRoundedImage(trackBorder.gameObject, assets.rounded1Px, BorderSubtle);
+        SetLE(trackBorder.gameObject, 0f, 4f, 1f, 0f);
+
+        RectTransform trackInset = NewRect("TrackInset", trackBorder);
+        Stretch(trackInset, 1f, 1f, 1f, 1f);
+        AddRoundedImage(trackInset.gameObject, assets.rounded1Px, BgInset);
+
+        RectTransform countdownFill = NewRect("CountdownFill", trackInset);
+        countdownFill.anchorMin = new Vector2(0f, 0f);
+        countdownFill.anchorMax = new Vector2(1f, 1f);
+        countdownFill.pivot = new Vector2(0f, 0.5f);
+        countdownFill.offsetMin = Vector2.zero;
+        countdownFill.offsetMax = Vector2.zero;
+        AddRoundedImage(countdownFill.gameObject, assets.rounded1Px, AccentGreen);
+
+        popupBorder.gameObject.SetActive(false);
+
+        // Wire HUDWaveUI on always-active HUD Canvas
+        HUDWaveUI waveUI = canvasObj.GetComponent<HUDWaveUI>() ?? canvasObj.AddComponent<HUDWaveUI>();
+        SerializedObject waveSo = new SerializedObject(waveUI);
+        waveSo.FindProperty("waveIndicatorRoot").objectReferenceValue = indBorder.gameObject;
+        waveSo.FindProperty("indicatorAccentBar").objectReferenceValue = indAccentImg;
+        waveSo.FindProperty("indicatorIcon").objectReferenceValue = waveIconImg;
+        waveSo.FindProperty("waveLabelText").objectReferenceValue = waveLabel;
+        waveSo.FindProperty("waveNumberText").objectReferenceValue = waveNumber;
+        waveSo.FindProperty("waveStatusText").objectReferenceValue = waveStatus;
+
+        waveSo.FindProperty("incomingPopupRoot").objectReferenceValue = popupBorder.gameObject;
+        waveSo.FindProperty("incomingPopupCanvasGroup").objectReferenceValue = popupCg;
+        waveSo.FindProperty("popupAlertDot").objectReferenceValue = alertDotImg;
+        waveSo.FindProperty("popupAlertLabel").objectReferenceValue = alertLabel;
+        waveSo.FindProperty("popupPhaseText").objectReferenceValue = phaseText;
+        waveSo.FindProperty("popupNextLabel").objectReferenceValue = nextLabel;
+        waveSo.FindProperty("popupNextWaveText").objectReferenceValue = nextWaveNum;
+        waveSo.FindProperty("popupCountdownValue").objectReferenceValue = countdownVal;
+        waveSo.FindProperty("popupCountdownFillRect").objectReferenceValue = countdownFill;
+        waveSo.ApplyModifiedPropertiesWithoutUndo();
     }
 
     // =====================================================================

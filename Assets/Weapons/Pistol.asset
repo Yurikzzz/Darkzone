@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Pistol
   m_EditorClassIdentifier: 
   weaponName: Pistol
+  rarity: 0
   isAutomatic: 0
   caliber: 9MM
   fireRate: 5

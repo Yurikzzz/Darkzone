@@ -35,13 +35,28 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private float spawnRadius = 1f;
 
     [Header("Zone Scaling")]
-    [Tooltip("Optional zone override. If unassigned, uses DarkzoneManager.Instance.CurrentZone.")]
+    [Tooltip("Optional zone override. If unassigned, resolves from parent ZoneSectorRoot or DarkzoneManager.Instance.CurrentZone.")]
     [SerializeField] private ZoneData zoneOverride;
+
+    [Header("Wave Integration")]
+    [Tooltip("When false (default), DarkzoneWaveManager drives all spawning. Enable only for standalone continuous testing.")]
+    [SerializeField] private bool legacyContinuousMode = false;
+
+    [Tooltip("Layer mask checked when picking a clear spawn offset inside spawnRadius.")]
+    [SerializeField] private LayerMask spawnObstacleMask = 0;
 
     private Transform player;
     private float spawnTimer;
     private readonly List<GameObject> activeEnemies = new List<GameObject>();
     private readonly Dictionary<int, GameObject> runtimeTemplates = new Dictionary<int, GameObject>();
+
+    public ZoneData ResolvedZone => ZoneSectorRoot.ResolveZoneFor(this, zoneOverride);
+    public bool HasValidEnemyPool => HasValidPoolEntries();
+
+    public bool MatchesZone(ZoneData activeZone)
+    {
+        return ZoneSectorRoot.MatchesZone(ResolvedZone, activeZone);
+    }
 
     public float DetectionRange
     {
@@ -134,6 +149,7 @@ public class EnemySpawner : MonoBehaviour
 
     private void Update()
     {
+        if (!legacyContinuousMode || DarkzoneWaveManager.Instance != null) return;
         if (player == null || enemyPool.Count == 0) return;
 
         // Only spawn enemies while the player is inside the Darkzone
@@ -157,10 +173,40 @@ public class EnemySpawner : MonoBehaviour
             GameObject chosenSource = PickWeightedEnemy(out string baseName);
             if (chosenSource != null)
             {
-                SpawnEnemy(chosenSource, baseName);
+                SpawnEnemy(chosenSource, baseName, null, 1);
                 spawnTimer = spawnInterval;
             }
         }
+    }
+
+    private bool HasValidPoolEntries()
+    {
+        if (enemyPool == null || enemyPool.Count == 0)
+            return false;
+
+        for (int i = 0; i < enemyPool.Count; i++)
+        {
+            SpawnEntry entry = enemyPool[i];
+            if (entry != null && entry.weight > 0f && GetEntrySource(i) != null)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Spawns a single wave enemy for the specified active zone and wave number.
+    /// </summary>
+    public GameObject SpawnWaveEnemy(ZoneData activeZone, int wave)
+    {
+        if (enemyPool == null || enemyPool.Count == 0)
+            return null;
+
+        activeEnemies.RemoveAll(e => e == null);
+        GameObject chosenSource = PickWeightedEnemy(out string baseName);
+        if (chosenSource == null)
+            return null;
+
+        return SpawnEnemy(chosenSource, baseName, activeZone, Mathf.Max(1, wave));
     }
 
     private GameObject GetEntrySource(int index)
@@ -209,28 +255,52 @@ public class EnemySpawner : MonoBehaviour
         return null;
     }
 
-    private void SpawnEnemy(GameObject source, string baseName)
+    private GameObject SpawnEnemy(GameObject source, string baseName, ZoneData activeZone, int wave)
     {
-        Vector2 offset = Random.insideUnitCircle * spawnRadius;
-        Vector3 spawnPos = new Vector3(
-            transform.position.x + offset.x,
-            transform.position.y + offset.y,
-            0f);
+        Vector3 spawnPos = FindClearSpawnPosition();
 
         GameObject spawned = Instantiate(source, spawnPos, Quaternion.identity);
         spawned.name = baseName;
         spawned.SetActive(true);
-        ApplyZoneScaling(spawned);
+        ApplyZoneScaling(spawned, activeZone, wave);
         activeEnemies.Add(spawned);
+        return spawned;
     }
 
-    private void ApplyZoneScaling(GameObject enemyObj)
+    private Vector3 FindClearSpawnPosition()
     {
-        ZoneData zone = zoneOverride != null
-            ? zoneOverride
-            : (DarkzoneManager.Instance != null ? DarkzoneManager.Instance.CurrentZone : null);
+        Vector3 center = new Vector3(transform.position.x, transform.position.y, 0f);
+        if (spawnRadius <= 0.01f)
+            return center;
 
-        if (zone == null || enemyObj == null) return;
+        int attempts = 6;
+        for (int i = 0; i < attempts; i++)
+        {
+            Vector2 offset = Random.insideUnitCircle * spawnRadius;
+            Vector3 candidate = new Vector3(center.x + offset.x, center.y + offset.y, 0f);
+            if (spawnObstacleMask.value == 0 || Physics2D.OverlapCircle(candidate, 0.35f, spawnObstacleMask) == null)
+                return candidate;
+        }
+
+        Vector2 fallbackOffset = Random.insideUnitCircle * spawnRadius;
+        return new Vector3(center.x + fallbackOffset.x, center.y + fallbackOffset.y, 0f);
+    }
+
+    private void ApplyZoneScaling(GameObject enemyObj, ZoneData activeZone, int wave)
+    {
+        ZoneData zone = activeZone != null
+            ? activeZone
+            : (ResolvedZone != null
+                ? ResolvedZone
+                : (DarkzoneManager.Instance != null ? DarkzoneManager.Instance.CurrentZone : null));
+
+        if (enemyObj == null) return;
+
+        EnemyLootDropper dropper = enemyObj.GetComponent<EnemyLootDropper>();
+        if (dropper != null)
+            dropper.SetWaveContext(wave, zone);
+
+        if (zone == null) return;
 
         Enemy enemy = enemyObj.GetComponent<Enemy>();
         if (enemy != null)
@@ -244,7 +314,6 @@ public class EnemySpawner : MonoBehaviour
         if (movement != null)
             movement.ApplySpeedMultiplier(zone.speedMultiplier);
 
-        EnemyLootDropper dropper = enemyObj.GetComponent<EnemyLootDropper>();
         if (dropper != null)
             dropper.ApplyDropScaling(zone.coinValueMultiplier, zone.consumableDropChanceBonus);
     }

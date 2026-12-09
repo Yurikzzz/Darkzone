@@ -143,6 +143,104 @@ public static class LootRarityUtility
     }
 
     /// <summary>
+    /// Computes normalized rarity weights for enemy drops at a given wave, strictly locked to
+    /// non-zero tiers in the active zone's drop pool. Early waves favor the lowest allowed tiers;
+    /// later waves ramp upward toward higher tiers up to rampMaxWave.
+    /// </summary>
+    public static float[] GetWaveNormalizedWeights(
+        int wave,
+        int rampMaxWave,
+        float commonWeight,
+        float uncommonWeight,
+        float epicWeight,
+        float legendaryWeight,
+        float exoticWeight)
+    {
+        float[] baseW =
+        {
+            Mathf.Max(0f, commonWeight),
+            Mathf.Max(0f, uncommonWeight),
+            Mathf.Max(0f, epicWeight),
+            Mathf.Max(0f, legendaryWeight),
+            Mathf.Max(0f, exoticWeight)
+        };
+
+        float t = Mathf.Clamp01((Mathf.Max(1, wave) - 1f) / Mathf.Max(1f, rampMaxWave - 1f));
+        float p = Mathf.Pow(t, 1.15f);
+
+        float[] earlyMult = { 1.0f, 0.40f, 0.0f, 0.0f, 0.0f };
+        float[] lateMult  = { 0.18f, 0.35f, 1.20f, 2.00f, 3.50f };
+
+        float[] scaled = new float[TierCount];
+        float total = 0f;
+
+        for (int i = 0; i < TierCount; i++)
+        {
+            if (baseW[i] <= 0.0001f)
+            {
+                scaled[i] = 0f;
+                continue;
+            }
+
+            scaled[i] = baseW[i] * Mathf.Lerp(earlyMult[i], lateMult[i], p);
+            total += scaled[i];
+        }
+
+        if (total <= 0.0001f)
+        {
+            for (int i = 0; i < TierCount; i++)
+            {
+                if (baseW[i] > 0.0001f)
+                {
+                    scaled[i] = 1f;
+                    total = 1f;
+                    break;
+                }
+            }
+
+            if (total <= 0.0001f)
+                return GetNormalizedWeights(commonWeight, uncommonWeight, epicWeight, legendaryWeight, exoticWeight);
+        }
+
+        for (int i = 0; i < TierCount; i++)
+            scaled[i] /= total;
+
+        return scaled;
+    }
+
+    /// <summary>
+    /// Rolls a wave-scaled enemy drop rarity locked to the zone's non-zero drop weights.
+    /// </summary>
+    public static LootRarity RollWaveRarity(
+        int wave,
+        int rampMaxWave,
+        float commonWeight,
+        float uncommonWeight,
+        float epicWeight,
+        float legendaryWeight,
+        float exoticWeight)
+    {
+        float[] probs = GetWaveNormalizedWeights(
+            wave, rampMaxWave, commonWeight, uncommonWeight, epicWeight, legendaryWeight, exoticWeight);
+
+        float roll = Random.value;
+        float cumulative = 0f;
+        int lastValidIndex = 0;
+
+        for (int i = 0; i < TierCount; i++)
+        {
+            if (probs[i] > 0f)
+                lastValidIndex = i;
+
+            cumulative += probs[i];
+            if (roll < cumulative)
+                return (LootRarity)i;
+        }
+
+        return (LootRarity)lastValidIndex;
+    }
+
+    /// <summary>
     /// Rolls a uniformly random rarity across all 5 tiers (used by the Shop for now).
     /// </summary>
     public static LootRarity RollUniformRarity()

@@ -34,6 +34,17 @@ public class GrenadeConsumableData : ConsumableData
     [Range(0.05f, 1f)]
     public float explosionShakeDuration = 0.3f;
 
+    [Header("Obstacle Collision")]
+    [Tooltip("Radius used for swept circle collision checks against obstacles while flying.")]
+    public float collisionRadius = 0.16f;
+
+    [Tooltip("Velocity multiplier preserved after bouncing off a solid obstacle (0 = stops dead, 1 = elastic bounce).")]
+    [Range(0f, 1f)]
+    public float bounceRestitution = 0.55f;
+
+    [Tooltip("Layers checked for solid obstacles when the grenade is thrown.")]
+    public LayerMask obstacleLayerMask = ~0;
+
     [Header("Explosion VFX")]
     [Tooltip("Scale multiplier on top of automatic radius-to-shockwave matching.")]
     public float explosionVfxScale = 1f;

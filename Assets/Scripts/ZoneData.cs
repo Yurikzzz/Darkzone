@@ -46,6 +46,14 @@ public class ZoneData : ScriptableObject
     [Tooltip("If >= 0, overrides LootChest equipmentDropChance for chests in this zone.")]
     [Range(-1f, 1f)] public float chestEquipmentDropChanceOverride = -1f;
 
+    [Header("Wave Settings")]
+    [Min(1)] public int startingWaveEnemies = 6;
+    [Min(0)] public int enemiesAddedPerWave = 3;
+    [Min(1)] public int maxConcurrentAliveEnemies = 18;
+    [Min(0.5f)] public float waveIntermissionSeconds = 5f;
+    [Min(1)] public int minEvacWave = 10;
+    [Min(2)] public int waveRarityRampMaxWave = 20;
+
     /// <summary>
     /// Returns the Protection Class of the player's currently equipped Mask (0 if none equipped).
     /// </summary>
@@ -93,5 +101,28 @@ public class ZoneData : ScriptableObject
     {
         return LootRarityUtility.GetNormalizedWeights(
             commonWeight, uncommonWeight, epicWeight, legendaryWeight, exoticWeight);
+    }
+
+    /// <summary>
+    /// Returns the total zombie count to spawn in the given wave (difficulty ramps via zombie count).
+    /// </summary>
+    public int GetWaveEnemyCount(int wave)
+    {
+        return Mathf.Max(1, startingWaveEnemies + Mathf.Max(0, wave - 1) * enemiesAddedPerWave);
+    }
+
+    /// <summary>
+    /// Rolls an enemy gear drop rarity for the given wave, locked to this zone's non-zero weights.
+    /// </summary>
+    public LootRarity RollWaveEnemyRarity(int wave)
+    {
+        return LootRarityUtility.RollWaveRarity(
+            wave,
+            waveRarityRampMaxWave,
+            commonWeight,
+            uncommonWeight,
+            epicWeight,
+            legendaryWeight,
+            exoticWeight);
     }
 }

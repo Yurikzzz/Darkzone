@@ -26,6 +26,12 @@ public class DarkzoneManager : MonoBehaviour
     /// <summary>Number of completed Darkzone runs (evacuations or deaths) in this session.</summary>
     public int CompletedRuns => completedRuns;
 
+    /// <summary>Wave manager coordinating active Darkzone waves.</summary>
+    public DarkzoneWaveManager WaveManager => waveManager != null
+        ? waveManager
+        : (DarkzoneWaveManager.Instance ?? GetComponent<DarkzoneWaveManager>() ?? FindFirstObjectByType<DarkzoneWaveManager>(FindObjectsInactive.Include));
+
+    private DarkzoneWaveManager waveManager;
     private int completedRuns;
 
     // ── Events ──────────────────────────────────────────────────────────
@@ -53,6 +59,18 @@ public class DarkzoneManager : MonoBehaviour
             return;
         }
         Instance = this;
+        ResolveWaveManager();
+    }
+
+    private DarkzoneWaveManager ResolveWaveManager()
+    {
+        if (waveManager == null)
+            waveManager = DarkzoneWaveManager.Instance ?? GetComponent<DarkzoneWaveManager>() ?? FindFirstObjectByType<DarkzoneWaveManager>(FindObjectsInactive.Include);
+
+        if (waveManager == null && Application.isPlaying)
+            waveManager = gameObject.AddComponent<DarkzoneWaveManager>();
+
+        return waveManager;
     }
 
     /// <summary>
@@ -66,6 +84,7 @@ public class DarkzoneManager : MonoBehaviour
         IsPlayerInZone = true;
         OnZoneChanged?.Invoke(CurrentZone);
         OnPlayerEnteredZone?.Invoke();
+        ResolveWaveManager().StartRun(CurrentZone);
     }
 
     /// <summary>
@@ -106,6 +125,9 @@ public class DarkzoneManager : MonoBehaviour
         bool wasInZone = IsPlayerInZone;
         IsPlayerInZone = false;
         CurrentZone = null;
+
+        // 0. Reset active wave state before despawning spawners/enemies
+        ResolveWaveManager().ResetWaves();
 
         // 1. Reset all EnemySpawners in the scene
         EnemySpawner[] spawners = FindObjectsByType<EnemySpawner>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -159,6 +181,15 @@ public class DarkzoneManager : MonoBehaviour
             if (coin != null && coin.gameObject.scene.IsValid())
             {
                 SafeDestroy(coin.gameObject);
+            }
+        }
+
+        LootPickup[] gearPickups = FindObjectsByType<LootPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var gear in gearPickups)
+        {
+            if (gear != null && gear.gameObject.scene.IsValid())
+            {
+                SafeDestroy(gear.gameObject);
             }
         }
 

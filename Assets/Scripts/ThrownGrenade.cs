@@ -17,6 +17,11 @@ public class ThrownGrenade : MonoBehaviour
     private SpriteRenderer fuseLight;
     private static Sprite circleSprite;
 
+    private float spinDirection = 1f;
+    private readonly RaycastHit2D[] castHits = new RaycastHit2D[16];
+    private const float SkinWidth = 0.02f;
+    private const int MaxBouncesPerFrame = 3;
+
     public void Initialize(GrenadeConsumableData grenadeData, Vector2 startPosition, Vector2 targetWorldPos)
     {
         data = grenadeData;
@@ -55,7 +60,7 @@ public class ThrownGrenade : MonoBehaviour
         // 2. Blinking Fuse Light
         GameObject fuseObj = new GameObject("FuseLight");
         fuseObj.transform.SetParent(transform, false);
-        fuseObj.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+        fuseObj.transform.localPosition = new Vector3(0f, 0.35f, 0f);
         fuseObj.transform.localScale = new Vector3(0.3f, 0.3f, 1f);
 
         fuseLight = fuseObj.AddComponent<SpriteRenderer>();
@@ -68,12 +73,12 @@ public class ThrownGrenade : MonoBehaviour
     {
         if (detonated) return;
 
-        // Move with drag
-        transform.position += (Vector3)(velocity * Time.deltaTime);
+        // Move with swept obstacle collisions and drag
+        MoveWithObstacleCollisions(Time.deltaTime);
         velocity = Vector2.Lerp(velocity, Vector2.zero, Time.deltaTime * 3.5f);
 
         // Spin while flying
-        transform.Rotate(0f, 0f, velocity.magnitude * 90f * Time.deltaTime);
+        transform.Rotate(0f, 0f, spinDirection * velocity.magnitude * 90f * Time.deltaTime);
 
         // Fuse countdown and blinking light
         fuseTimer -= Time.deltaTime;
@@ -93,6 +98,89 @@ public class ThrownGrenade : MonoBehaviour
         {
             Detonate();
         }
+    }
+
+    private void MoveWithObstacleCollisions(float deltaTime)
+    {
+        if (deltaTime <= 0f || velocity.sqrMagnitude <= 0.0001f)
+            return;
+
+        float radius = data != null ? Mathf.Max(0.05f, data.collisionRadius) : 0.16f;
+        float restitution = data != null ? Mathf.Clamp01(data.bounceRestitution) : 0.55f;
+        LayerMask obstacleMask = data != null ? data.obstacleLayerMask : (LayerMask)~0;
+
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = false,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(obstacleMask);
+
+        Vector2 currentPos = transform.position;
+        float remainingTime = deltaTime;
+
+        for (int bounce = 0; bounce < MaxBouncesPerFrame && remainingTime > 0.0001f && velocity.sqrMagnitude > 0.0001f; bounce++)
+        {
+            Vector2 step = velocity * remainingTime;
+            float dist = step.magnitude;
+            if (dist <= 0.0001f)
+                break;
+
+            Vector2 dir = step / dist;
+            int hitCount = Physics2D.CircleCast(currentPos, radius, dir, filter, castHits, dist + SkinWidth);
+
+            bool foundHit = false;
+            RaycastHit2D closestHit = default;
+            float closestDist = float.MaxValue;
+
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit2D hit = castHits[i];
+                if (!NavGrid2D.IsSolidObstacleCollider(hit.collider, transform))
+                    continue;
+
+                if (hit.distance < closestDist)
+                {
+                    closestDist = hit.distance;
+                    closestHit = hit;
+                    foundHit = true;
+                }
+            }
+
+            if (!foundHit)
+            {
+                currentPos += step;
+                break;
+            }
+
+            float travel = Mathf.Max(0f, closestHit.distance - SkinWidth);
+            currentPos += dir * travel;
+
+            if (closestHit.normal.sqrMagnitude > 0.0001f)
+            {
+                if (closestHit.distance < SkinWidth)
+                    currentPos += closestHit.normal * (SkinWidth - closestHit.distance);
+
+                velocity = Vector2.Reflect(velocity, closestHit.normal) * restitution;
+                spinDirection = -spinDirection;
+            }
+            else
+            {
+                velocity = Vector2.zero;
+                break;
+            }
+
+            float fractionUsed = dist > 0.0001f ? Mathf.Clamp01(travel / dist) : 1f;
+            remainingTime *= (1f - fractionUsed);
+
+            if (velocity.sqrMagnitude < 0.04f)
+            {
+                velocity = Vector2.zero;
+                break;
+            }
+        }
+
+        transform.position = new Vector3(currentPos.x, currentPos.y, transform.position.z);
     }
 
     private void Detonate()

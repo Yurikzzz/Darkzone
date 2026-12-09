@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Shotgun
   m_EditorClassIdentifier: 
   weaponName: Shotgun
+  rarity: 0
   isAutomatic: 0
   caliber: 12GA
   fireRate: 1.2

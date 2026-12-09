@@ -15,7 +15,7 @@ MonoBehaviour:
   consumableName: Frag Grenade
   description: Throws an explosive grenade that detonates after 1.5s, dealing 80
     area damage and applying knockback.
-  icon: {fileID: 2868101353237766674, guid: 14f1b59c9280ce5449a7f183aa67e7c8, type: 3}
+  icon: {fileID: -6852368419815101366, guid: 4933006a3cfd2e24b986850e83caa23f, type: 3}
   tintColor: {r: 1, g: 0.55, b: 0.15, a: 1}
   cooldown: 0.5
   isStackable: 1

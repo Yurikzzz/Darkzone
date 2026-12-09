@@ -98,6 +98,14 @@ public class LootChest : MonoBehaviour
     [Tooltip("Color tint applied to the chest when opened.")]
     [SerializeField] private Color openedChestColor = new Color(0.55f, 0.55f, 0.55f, 1f);
 
+    [Header("Wave Lock")]
+    [Tooltip("Minimum wave number required before this chest can be opened (1 = available from Wave 1).")]
+    [Min(1)]
+    [SerializeField] private int requiredWave = 1;
+
+    [Tooltip("Color tint applied to the chest while locked by wave requirement.")]
+    [SerializeField] private Color lockedChestColor = new Color(0.45f, 0.48f, 0.55f, 1f);
+
     private bool playerInRange;
     private bool isOpening;
     private bool isOpened;
@@ -111,11 +119,37 @@ public class LootChest : MonoBehaviour
     private GameObject activeEquipmentPopupObj;
     private GameObject activeConsumablePopupObj;
     private Coroutine lootDropCoroutine;
+    private DarkzoneWaveManager boundWaveManager;
     private static Sprite radialGlowSprite;
     private static readonly Dictionary<Sprite, Sprite> silhouetteBorderCache = new Dictionary<Sprite, Sprite>();
 
     public bool IsOpened => isOpened;
     public bool IsOpening => isOpening;
+
+    public int RequiredWave
+    {
+        get => requiredWave;
+        set
+        {
+            requiredWave = Mathf.Max(1, value);
+            RefreshLockVisualsAndPrompt();
+        }
+    }
+
+    public bool IsWaveUnlocked
+    {
+        get
+        {
+            if (requiredWave <= 1)
+                return true;
+
+            DarkzoneWaveManager wm = ResolveWaveManager();
+            if (wm == null)
+                return true;
+
+            return wm.CurrentWave >= requiredWave;
+        }
+    }
 
     private void Awake()
     {
@@ -197,6 +231,9 @@ public class LootChest : MonoBehaviour
         {
             DarkzoneManager.Instance.OnPlayerLeftZone += ResetChest;
         }
+
+        BindWaveManager();
+        RefreshLockVisualsAndPrompt();
     }
 
     private void OnDestroy()
@@ -211,6 +248,8 @@ public class LootChest : MonoBehaviour
         {
             DarkzoneManager.Instance.OnPlayerLeftZone -= ResetChest;
         }
+
+        UnbindWaveManager();
 
         if (activePopupObj != null)
         {
@@ -282,8 +321,7 @@ public class LootChest : MonoBehaviour
 
             if (!isOpened && !isOpening)
             {
-                promptUI.PromptText = promptText;
-                promptUI.SetPrompt(interactKey, "OPEN // CONTAINER", "CHEST");
+                RefreshLockVisualsAndPrompt();
             }
         }
     }
@@ -317,7 +355,17 @@ public class LootChest : MonoBehaviour
 
     private void Update()
     {
+        if (boundWaveManager == null)
+            BindWaveManager();
+
         if (!playerInRange || isOpened) return;
+
+        if (!IsWaveUnlocked)
+        {
+            if (isOpening)
+                CancelOpening();
+            return;
+        }
 
         if (!IsPlayerAlive())
         {
@@ -337,7 +385,7 @@ public class LootChest : MonoBehaviour
 
     private void StartOpening()
     {
-        if (isOpening || isOpened) return;
+        if (isOpening || isOpened || !IsWaveUnlocked) return;
         isOpening = true;
 
         if (promptUI == null)
@@ -367,15 +415,9 @@ public class LootChest : MonoBehaviour
 
         if (!isOpened)
         {
-            if (promptUI == null)
-                promptUI = GetComponent<InteractionPromptUI>();
-
+            RefreshLockVisualsAndPrompt();
             if (promptUI != null)
-            {
-                promptUI.PromptText = promptText;
-                promptUI.SetPrompt(interactKey, "OPEN // CONTAINER", "CHEST");
                 promptUI.SetSuppressed(false);
-            }
         }
     }
 
@@ -386,7 +428,7 @@ public class LootChest : MonoBehaviour
 
     private void HandleOpenTimerComplete()
     {
-        if (!playerInRange || isOpened || !IsPlayerAlive())
+        if (!playerInRange || isOpened || !IsWaveUnlocked || !IsPlayerAlive())
         {
             CancelOpening();
             return;
@@ -507,10 +549,82 @@ public class LootChest : MonoBehaviour
 
     private ZoneData ResolveZoneData()
     {
-        if (zoneOverride != null)
-            return zoneOverride;
+        ZoneData sectorZone = ZoneSectorRoot.ResolveZoneFor(this, zoneOverride);
+        if (sectorZone != null)
+            return sectorZone;
 
         return DarkzoneManager.Instance != null ? DarkzoneManager.Instance.CurrentZone : null;
+    }
+
+    private DarkzoneWaveManager ResolveWaveManager()
+    {
+        if (boundWaveManager == null)
+            boundWaveManager = DarkzoneWaveManager.Instance ?? FindFirstObjectByType<DarkzoneWaveManager>(FindObjectsInactive.Include);
+        return boundWaveManager;
+    }
+
+    private void BindWaveManager()
+    {
+        DarkzoneWaveManager wm = DarkzoneWaveManager.Instance ?? FindFirstObjectByType<DarkzoneWaveManager>(FindObjectsInactive.Include);
+        if (wm == null || boundWaveManager == wm)
+            return;
+
+        UnbindWaveManager();
+        boundWaveManager = wm;
+        boundWaveManager.OnWaveStarted += HandleWaveStarted;
+        boundWaveManager.OnWavesReset += HandleWavesReset;
+    }
+
+    private void UnbindWaveManager()
+    {
+        if (boundWaveManager != null)
+        {
+            boundWaveManager.OnWaveStarted -= HandleWaveStarted;
+            boundWaveManager.OnWavesReset -= HandleWavesReset;
+            boundWaveManager = null;
+        }
+    }
+
+    private void HandleWaveStarted(int waveNumber, int totalEnemies)
+    {
+        if (!isOpened)
+            RefreshLockVisualsAndPrompt();
+    }
+
+    private void HandleWavesReset()
+    {
+        if (!isOpened)
+            RefreshLockVisualsAndPrompt();
+    }
+
+    private void RefreshLockVisualsAndPrompt()
+    {
+        if (isOpened)
+            return;
+
+        bool unlocked = IsWaveUnlocked;
+
+        if (chestRenderer == null)
+            chestRenderer = GetComponent<SpriteRenderer>();
+
+        if (chestRenderer != null)
+            chestRenderer.color = unlocked ? originalChestColor : lockedChestColor;
+
+        if (promptUI == null)
+            promptUI = GetComponent<InteractionPromptUI>();
+
+        if (promptUI != null)
+        {
+            if (unlocked)
+            {
+                promptUI.PromptText = promptText;
+                promptUI.SetPrompt(interactKey, "OPEN // CONTAINER", "CHEST");
+            }
+            else
+            {
+                promptUI.SetPrompt("!", $"LOCKED // WAVE {requiredWave:00}", $"REACH WAVE {requiredWave:00}");
+            }
+        }
     }
 
     private LootRarity DetermineRarity()
@@ -908,23 +1022,10 @@ public class LootChest : MonoBehaviour
         isOpened = false;
         isOpening = false;
 
-        if (chestRenderer == null)
-            chestRenderer = GetComponent<SpriteRenderer>();
-
-        if (chestRenderer != null)
-        {
-            chestRenderer.color = originalChestColor;
-        }
-
-        if (promptUI == null)
-            promptUI = GetComponent<InteractionPromptUI>();
-
         if (promptUI != null)
-        {
-            promptUI.PromptText = promptText;
-            promptUI.SetPrompt(interactKey, "OPEN // CONTAINER", "CHEST");
             promptUI.SetSuppressed(false);
-        }
+
+        RefreshLockVisualsAndPrompt();
     }
 
     /// <summary>

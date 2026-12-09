@@ -694,12 +694,21 @@ public static class DarkzoneMapBuilder
             Debug.LogWarning("[DarkzoneMapBuilder] Could not find 'DARKZONE/ZoneEvac'.");
         }
 
-        // Loot Crates
+        // Sector & Wave Wiring
+        if (darkzoneTransform.GetComponent<DarkzoneWaveManager>() == null)
+            darkzoneTransform.gameObject.AddComponent<DarkzoneWaveManager>();
+
+        ZoneSectorRoot sectorRoot = darkzoneTransform.GetComponent<ZoneSectorRoot>() ?? darkzoneTransform.gameObject.AddComponent<ZoneSectorRoot>();
+        ZoneData zone01 = AssetDatabase.LoadAssetAtPath<ZoneData>("Assets/Zones/Zone_01.asset");
+        if (zone01 != null)
+            sectorRoot.ZoneData = zone01;
+
+        // Loot Crates (Wave-locked: 5, 15, 25, 35)
         Sprite crateSprite = LoadSprite(CrateSpriteRelPath);
-        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate", CratePrefabPath), new Vector3(1.5f, 39.2f, 0f), crateSprite);
-        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate (1)", CratePrefabPath), new Vector3(13.5f, 37.8f, 0f), crateSprite);
-        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate (2)", CratePrefabPath), new Vector3(18.5f, 19.8f, 0f), crateSprite);
-        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate (3)", CratePrefabPath), new Vector3(-6.0f, 26.8f, 0f), crateSprite);
+        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate", CratePrefabPath), new Vector3(1.5f, 39.2f, 0f), crateSprite, 5);
+        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate (1)", CratePrefabPath), new Vector3(13.5f, 37.8f, 0f), crateSprite, 15);
+        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate (2)", CratePrefabPath), new Vector3(18.5f, 19.8f, 0f), crateSprite, 25);
+        ConfigureCrate(GetOrInstantiateChild(darkzoneTransform, "Crate (3)", CratePrefabPath), new Vector3(-6.0f, 26.8f, 0f), crateSprite, 35);
 
         // Enemy Spawners
         ConfigureSpawner(GetOrInstantiateChild(darkzoneTransform, "EnemySpawn", EnemySpawnPrefabPath), new Vector3(5.0f, 33.5f, 0f), 11f);
@@ -725,7 +734,7 @@ public static class DarkzoneMapBuilder
         return instance;
     }
 
-    private static void ConfigureCrate(GameObject crateObj, Vector3 worldPos, Sprite crateSprite)
+    private static void ConfigureCrate(GameObject crateObj, Vector3 worldPos, Sprite crateSprite, int requiredWave)
     {
         if (crateObj == null) return;
 
@@ -739,6 +748,18 @@ public static class DarkzoneMapBuilder
             sr.color = Color.white;
             sr.sortingLayerName = "Default";
             sr.sortingOrder = 2;
+        }
+
+        LootChest chest = crateObj.GetComponent<LootChest>();
+        if (chest != null)
+        {
+            SerializedObject so = new SerializedObject(chest);
+            SerializedProperty waveProp = so.FindProperty("requiredWave");
+            if (waveProp != null)
+            {
+                waveProp.intValue = Mathf.Max(1, requiredWave);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
     }
 

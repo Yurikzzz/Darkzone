@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: SMG
   m_EditorClassIdentifier: 
   weaponName: SMG
+  rarity: 0
   isAutomatic: 1
   caliber: 9MM
   fireRate: 13

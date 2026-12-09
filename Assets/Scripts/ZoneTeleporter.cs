@@ -46,14 +46,46 @@ public class ZoneTeleporter : MonoBehaviour
     [Tooltip("Seconds the player must wait at an ExitZone before being teleported out.")]
     [SerializeField] private float evacDuration = 15f;
 
+    [Header("Evac Wave Lock")]
+    [Tooltip("Override minimum completed waves required before evac is available (0 = use ZoneData.minEvacWave, default 10).")]
+    [Min(0)]
+    [SerializeField] private int requiredCompletedWavesOverride = 0;
+
     private bool playerInRange;
     private bool isTeleporting;
     private EvacTimerUI evacTimer;
     private InteractionPromptUI prompt;
     private ZoneData pendingTargetZone;
     private Transform pendingTargetDestination;
+    private DarkzoneWaveManager boundWaveManager;
 
     // ────────────────────────────────────────────────────────────────────
+
+    private int GetRequiredCompletedWaves()
+    {
+        if (requiredCompletedWavesOverride > 0)
+            return requiredCompletedWavesOverride;
+
+        ZoneData zone = ZoneSectorRoot.ResolveZoneFor(this)
+            ?? (DarkzoneManager.Instance != null ? DarkzoneManager.Instance.CurrentZone : null);
+
+        return zone != null ? Mathf.Max(1, zone.minEvacWave) : 10;
+    }
+
+    public bool IsEvacUnlocked()
+    {
+        if (type != TeleporterType.ExitZone)
+            return true;
+
+        DarkzoneWaveManager wm = boundWaveManager != null
+            ? boundWaveManager
+            : (DarkzoneWaveManager.Instance ?? FindFirstObjectByType<DarkzoneWaveManager>(FindObjectsInactive.Include));
+
+        if (wm == null)
+            return true;
+
+        return wm.CompletedWaves >= GetRequiredCompletedWaves();
+    }
 
     private void ApplyDefaultPrompt()
     {
@@ -65,6 +97,11 @@ public class ZoneTeleporter : MonoBehaviour
                 prompt.SetPrompt(interactKey, "SELECT // SECTOR", "DEPLOYMENT");
             else
                 prompt.SetPrompt(interactKey, "ENTER // ZONE", "DARKZONE");
+        }
+        else if (!IsEvacUnlocked())
+        {
+            int req = GetRequiredCompletedWaves();
+            prompt.SetPrompt("!", $"LOCKED // CLEAR WAVE {req:00}", "EVACUATION LOCKED");
         }
         else
             prompt.SetPrompt(interactKey, "EVACUATE // ZONE", "EVACUATION");
@@ -93,6 +130,12 @@ public class ZoneTeleporter : MonoBehaviour
         }
     }
 
+    private void Start()
+    {
+        BindWaveManager();
+        ApplyDefaultPrompt();
+    }
+
     private void OnDestroy()
     {
         if (evacTimer != null)
@@ -100,12 +143,60 @@ public class ZoneTeleporter : MonoBehaviour
             evacTimer.OnTimerComplete -= OnEvacTimerComplete;
             evacTimer.OnTimerCancelled -= OnEvacTimerCancelled;
         }
+
+        UnbindWaveManager();
+    }
+
+    private void BindWaveManager()
+    {
+        if (type != TeleporterType.ExitZone)
+            return;
+
+        DarkzoneWaveManager wm = DarkzoneWaveManager.Instance ?? FindFirstObjectByType<DarkzoneWaveManager>(FindObjectsInactive.Include);
+        if (wm == null || boundWaveManager == wm)
+            return;
+
+        UnbindWaveManager();
+        boundWaveManager = wm;
+        boundWaveManager.OnWaveCompleted += HandleWaveStateChanged;
+        boundWaveManager.OnEvacUnlocked += HandleEvacUnlocked;
+        boundWaveManager.OnWavesReset += HandleWavesReset;
+    }
+
+    private void UnbindWaveManager()
+    {
+        if (boundWaveManager != null)
+        {
+            boundWaveManager.OnWaveCompleted -= HandleWaveStateChanged;
+            boundWaveManager.OnEvacUnlocked -= HandleEvacUnlocked;
+            boundWaveManager.OnWavesReset -= HandleWavesReset;
+            boundWaveManager = null;
+        }
+    }
+
+    private void HandleWaveStateChanged(int completedWave)
+    {
+        ApplyDefaultPrompt();
+    }
+
+    private void HandleEvacUnlocked()
+    {
+        ApplyDefaultPrompt();
+    }
+
+    private void HandleWavesReset()
+    {
+        ApplyDefaultPrompt();
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (other.CompareTag("Player"))
+        {
             playerInRange = true;
+            BindWaveManager();
+            ApplyDefaultPrompt();
+        }
     }
 
     private void OnTriggerExit2D(Collider2D other)
@@ -132,6 +223,9 @@ public class ZoneTeleporter : MonoBehaviour
 
     private void Update()
     {
+        if (type == TeleporterType.ExitZone && boundWaveManager == null)
+            BindWaveManager();
+
         bool anyMenuOpen = (LoadoutUI.Instance != null && LoadoutUI.Instance.IsOpen) ||
                            (ShopUI.Instance != null && ShopUI.Instance.IsOpen) ||
                            (ZoneSelectorUI.Instance != null && (ZoneSelectorUI.Instance.IsOpen || ZoneSelectorUI.Instance.WasClosedThisFrame));
@@ -147,6 +241,12 @@ public class ZoneTeleporter : MonoBehaviour
 
         if (type == TeleporterType.ExitZone && evacTimer != null)
         {
+            if (!IsEvacUnlocked())
+            {
+                ApplyDefaultPrompt();
+                return;
+            }
+
             // Start the countdown and suppress the interaction prompt
             prompt.SetSuppressed(true);
             evacTimer.StartTimer();
