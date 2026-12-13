@@ -9,8 +9,8 @@ public class ZoneData : ScriptableObject
 {
     [Header("Identity")]
     public string zoneId = "zone_01";
-    public string sectorCode = "SECTOR 01 // COASTAL PORT";
-    public string zoneName = "ASHEN DOCKS";
+    public string sectorCode = "SECTOR 01 // RESIDENTIAL";
+    public string zoneName = "FOURTH STREET";
     [Min(1)] public int tier = 1;
     public string difficultyLabel = "STANDARD";
     public string metadataSubtitle = "1.2 KM²  •  REC. CLASS 1";

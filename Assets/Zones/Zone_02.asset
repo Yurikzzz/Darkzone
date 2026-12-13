@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Zone_02
   m_EditorClassIdentifier: 
   zoneId: zone_02
-  sectorCode: SECTOR 02 // INDUSTRIAL
-  zoneName: IRON REFINERY
+  sectorCode: SECTOR 02 // UNDERGROUND
+  zoneName: SUBWAY
   tier: 2
   difficultyLabel: HARD
-  metadataSubtitle: "1.8 KM\xB2  \u2022  REC. CLASS 2"
+  metadataSubtitle: "0.4 KM\xB2  \u2022  REC. CLASS 2"
   isUnlocked: 1
   requiredProtectionClass: 2
   lockRequirementText: 'REQ: CLASS 2 MASK'
@@ -32,3 +32,10 @@ MonoBehaviour:
   legendaryWeight: 13
   exoticWeight: 5
   chestConsumableDropChanceOverride: -1
+  chestEquipmentDropChanceOverride: -1
+  startingWaveEnemies: 6
+  enemiesAddedPerWave: 3
+  maxConcurrentAliveEnemies: 10
+  waveIntermissionSeconds: 5
+  minEvacWave: 10
+  waveRarityRampMaxWave: 20

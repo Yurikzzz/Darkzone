@@ -1009,7 +1009,7 @@ public class ZoneSelectorUI : MonoBehaviour
         r1Hlg.childForceExpandWidth = false;
         r1Hlg.childForceExpandHeight = false;
 
-        card.sectorCodeText = CreateText("SectorCode", row1.transform, "SECTOR 01 // COASTAL PORT", 9, monoRegularFont, TextMuted, 14f, 0f, 1f);
+        card.sectorCodeText = CreateText("SectorCode", row1.transform, "SECTOR 01 // RESIDENTIAL", 9, monoRegularFont, TextMuted, 14f, 0f, 1f);
 
         GameObject diffPill = CreateAutoPill("DiffBadge", row1.transform, BgBadgeNeutral, BorderBadgeMuted, rounded2Sprite, 6, 2, 17f, out card.difficultyBadgeBorder, out card.difficultyBadgeFill);
         card.difficultyBadgeText = CreateText("Label", diffPill.transform, "STANDARD", 8, monoBoldFont, TextSecondary, 12f, -1f, 0f);
@@ -1028,7 +1028,7 @@ public class ZoneSelectorUI : MonoBehaviour
         r2Hlg.childForceExpandWidth = false;
         r2Hlg.childForceExpandHeight = false;
 
-        card.zoneNameText = CreateText("ZoneName", row2.transform, "ASHEN DOCKS", 14, sansBoldFont, TextPrimary, 20f, 0f, 1f);
+        card.zoneNameText = CreateText("ZoneName", row2.transform, "FOURTH STREET", 14, sansBoldFont, TextPrimary, 20f, 0f, 1f);
         card.rightSubText = CreateText("SubStatus", row2.transform, "DEPLOYABLE", 9, monoBoldFont, TextSecondary, 16f, -1f, 0f);
         card.rightSubText.alignment = TextAlignmentOptions.Right;
 
@@ -1096,7 +1096,7 @@ public class ZoneSelectorUI : MonoBehaviour
         sumHlg.childForceExpandHeight = false;
 
         CreateText("SelectedLabel", summary.transform, "SELECTED", 9, monoRegularFont, TextMuted, 16f, -1f, 0f);
-        selectedNameText = CreateText("SelectedName", summary.transform, "ASHEN DOCKS", 10, monoBoldFont, TextPrimary, 16f, -1f, 0f);
+        selectedNameText = CreateText("SelectedName", summary.transform, "FOURTH STREET", 10, monoBoldFont, TextPrimary, 16f, -1f, 0f);
         CreateText("FooterDot", summary.transform, "•", 10, monoRegularFont, TextMuted, 16f, -1f, 0f);
         selectedMetaText = CreateText("SelectedMeta", summary.transform, "STANDARD  •  AVAILABLE", 9, monoRegularFont, TextSecondary, 16f, 0f, 1f);
 

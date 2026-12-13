@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Zone_01
   m_EditorClassIdentifier: 
   zoneId: zone_01
-  sectorCode: SECTOR 01 // COASTAL PORT
-  zoneName: ASHEN DOCKS
+  sectorCode: SECTOR 01 // RESIDENTIAL
+  zoneName: FOURTH STREET
   tier: 1
   difficultyLabel: STANDARD
   metadataSubtitle: "1.2 KM\xB2  \u2022  REC. CLASS 1"
@@ -32,3 +32,10 @@ MonoBehaviour:
   legendaryWeight: 8
   exoticWeight: 3
   chestConsumableDropChanceOverride: -1
+  chestEquipmentDropChanceOverride: -1
+  startingWaveEnemies: 6
+  enemiesAddedPerWave: 3
+  maxConcurrentAliveEnemies: 18
+  waveIntermissionSeconds: 5
+  minEvacWave: 10
+  waveRarityRampMaxWave: 20

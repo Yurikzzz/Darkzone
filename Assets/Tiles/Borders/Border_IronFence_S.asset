@@ -22,7 +22,7 @@ MonoBehaviour:
     e10: 0
     e11: 0.5
     e12: 0
-    e13: 0
+    e13: 0.0234375
     e20: 0
     e21: 0
     e22: 1
@@ -33,4 +33,4 @@ MonoBehaviour:
     e33: 1
   m_InstancedGameObject: {fileID: 0}
   m_Flags: 1
-  m_ColliderType: 2
+  m_ColliderType: 1
