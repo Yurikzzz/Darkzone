@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Zone_04
   m_EditorClassIdentifier: 
   zoneId: zone_04
-  sectorCode: SECTOR 04 // FROZEN FACILITY
-  zoneName: ZERO-POINT BUNKER
+  sectorCode: SECTOR 04 // MILITARY
+  zoneName: OUTPOST VANGUARD
   tier: 4
   difficultyLabel: NIGHTMARE
-  metadataSubtitle: "2.4 KM\xB2  \u2022  REC. CLASS 4"
+  metadataSubtitle: "0.6 KM\xB2  \u2022  REC. CLASS 4"
   isUnlocked: 1
   requiredProtectionClass: 4
   lockRequirementText: 'REQ: CLASS 4 MASK'
@@ -32,3 +32,10 @@ MonoBehaviour:
   legendaryWeight: 32
   exoticWeight: 18
   chestConsumableDropChanceOverride: -1
+  chestEquipmentDropChanceOverride: -1
+  startingWaveEnemies: 10
+  enemiesAddedPerWave: 4
+  maxConcurrentAliveEnemies: 16
+  waveIntermissionSeconds: 5
+  minEvacWave: 10
+  waveRarityRampMaxWave: 20
