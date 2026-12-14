@@ -15,14 +15,28 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [Range(0.02f, 0.5f)]
     [SerializeField] private float hitShakeDuration = 0.18f;
 
+    [Header("God Mode")]
+    [Tooltip("If true, pressing the God Mode key toggles invulnerability.")]
+    [SerializeField] private bool enableGodModeHotkey = true;
+
+    [SerializeField] private KeyCode godModeKey = KeyCode.N;
+
+    [Tooltip("When enabled, the player cannot take damage or die.")]
+    [SerializeField] private bool godMode;
+
+    [Tooltip("Restore health to maximum when enabling God Mode while alive.")]
+    [SerializeField] private bool healOnGodModeEnable = true;
+
     private float currentHealth;
 
     public event Action<float, float> OnHealthChanged;
+    public event Action<bool> OnGodModeChanged;
     public event Action OnDeath;
 
     public float CurrentHealth => currentHealth;
     public float MaxHealth => maxHealth;
     public bool IsAlive => currentHealth > 0f;
+    public bool IsGodMode => godMode;
 
     private void Awake()
     {
@@ -32,11 +46,39 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private void Start()
     {
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        OnGodModeChanged?.Invoke(godMode);
+    }
+
+    private void Update()
+    {
+        if (enableGodModeHotkey && Input.GetKeyDown(godModeKey))
+            ToggleGodMode();
+    }
+
+    public void ToggleGodMode() => SetGodMode(!godMode);
+
+    /// <summary>
+    /// Enables or disables God Mode (damage immunity) and notifies listeners.
+    /// </summary>
+    public void SetGodMode(bool enabled)
+    {
+        if (godMode == enabled) return;
+
+        godMode = enabled;
+
+        if (godMode && healOnGodModeEnable && IsAlive && currentHealth < maxHealth)
+        {
+            currentHealth = maxHealth;
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        OnGodModeChanged?.Invoke(godMode);
+        Debug.Log($"[PlayerHealth] God Mode {(godMode ? "ENABLED" : "DISABLED")}");
     }
 
     public void TakeDamage(float damage)
     {
-        if (!IsAlive || damage <= 0f) return;
+        if (godMode || !IsAlive || damage <= 0f) return;
 
         EquipmentData equippedVest = PlayerInventory.Instance != null
             ? PlayerInventory.Instance.EquippedVest as EquipmentData
@@ -86,5 +128,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         // Player death can be handled here (e.g. respawn, game over screen)
         Debug.Log("Player died!");
     }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        if (Application.isPlaying)
+            OnGodModeChanged?.Invoke(godMode);
+    }
+#endif
 }
 

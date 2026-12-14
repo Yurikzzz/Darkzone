@@ -30,6 +30,8 @@ public class PlayerHealthUI : MonoBehaviour
     [SerializeField] private Color criticalBorderColor = new Color(0.498f, 0.114f, 0.114f, 1f);// #7F1D1D
     [SerializeField] private Color emptyFillColor = new Color(0.035f, 0.039f, 0.047f, 1f);     // #090A0C
     [SerializeField] private Color emptyBorderColor = new Color(0.137f, 0.153f, 0.176f, 1f);   // #23272D
+    [SerializeField] private Color godModeFillColor = new Color(0.220f, 0.741f, 0.973f, 1f);   // #38BDF8
+    [SerializeField] private Color godModeBorderColor = new Color(0.027f, 0.349f, 0.522f, 1f); // #075985
     [SerializeField] private Color mutedTextColor = new Color(0.310f, 0.333f, 0.369f, 1f);     // #4F555E
 
     private void Awake()
@@ -44,6 +46,8 @@ public class PlayerHealthUI : MonoBehaviour
         {
             playerHealth.OnHealthChanged -= UpdateHealthDisplay;
             playerHealth.OnHealthChanged += UpdateHealthDisplay;
+            playerHealth.OnGodModeChanged -= HandleGodModeChanged;
+            playerHealth.OnGodModeChanged += HandleGodModeChanged;
             UpdateHealthDisplay(playerHealth.CurrentHealth, playerHealth.MaxHealth);
         }
     }
@@ -58,7 +62,16 @@ public class PlayerHealthUI : MonoBehaviour
     private void OnDisable()
     {
         if (playerHealth != null)
+        {
             playerHealth.OnHealthChanged -= UpdateHealthDisplay;
+            playerHealth.OnGodModeChanged -= HandleGodModeChanged;
+        }
+    }
+
+    private void HandleGodModeChanged(bool _)
+    {
+        if (playerHealth != null)
+            UpdateHealthDisplay(playerHealth.CurrentHealth, playerHealth.MaxHealth);
     }
 
     private void EnsurePlayerHealth()
@@ -87,6 +100,12 @@ public class PlayerHealthUI : MonoBehaviour
             activeFill = emptyFillColor;
             activeBorder = emptyBorderColor;
             statusStr = "STATUS // OFFLINE";
+        }
+        else if (playerHealth != null && playerHealth.IsGodMode)
+        {
+            activeFill = godModeFillColor;
+            activeBorder = godModeBorderColor;
+            statusStr = "STATUS // GOD MODE";
         }
         else if (pct <= 0.25f)
         {
