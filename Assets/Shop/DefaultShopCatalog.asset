@@ -20,8 +20,8 @@ MonoBehaviour:
     maxListings: 4
     allowDuplicates: 0
   - category: 1
-    minListings: 3
-    maxListings: 4
+    minListings: 6
+    maxListings: 7
     allowDuplicates: 0
   - category: 2
     minListings: 2
@@ -189,7 +189,7 @@ MonoBehaviour:
     basePrice: 900
     priceVariance: 0.05
     spawnWeight: 1
-    alwaysIncluded: 0
+    alwaysIncluded: 1
     minStock: 1
     maxStock: 1
     unlimitedStock: 0
@@ -201,7 +201,7 @@ MonoBehaviour:
     basePrice: 2000
     priceVariance: 0.05
     spawnWeight: 0.6
-    alwaysIncluded: 0
+    alwaysIncluded: 1
     minStock: 1
     maxStock: 1
     unlimitedStock: 0
@@ -213,7 +213,7 @@ MonoBehaviour:
     basePrice: 3800
     priceVariance: 0.05
     spawnWeight: 0.3
-    alwaysIncluded: 0
+    alwaysIncluded: 1
     minStock: 1
     maxStock: 1
     unlimitedStock: 0

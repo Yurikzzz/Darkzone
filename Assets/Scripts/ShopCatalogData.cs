@@ -56,7 +56,7 @@ public class ShopPoolEntry
     [Min(0f)]
     public float spawnWeight = 1f;
 
-    [Tooltip("If true, this item is guaranteed to appear on every refresh (while room remains in category limits).")]
+    [Tooltip("If true, this item is guaranteed to appear on every refresh, even if it exceeds category roll limits.")]
     public bool alwaysIncluded = false;
 
     [Min(0)]
@@ -388,7 +388,7 @@ public class ShopCatalogData : ScriptableObject
     public List<ShopCategoryRollConfig> categoryConfigs = new List<ShopCategoryRollConfig>
     {
         new ShopCategoryRollConfig { category = ShopCategory.Weapons, minListings = 3, maxListings = 4, allowDuplicates = false },
-        new ShopCategoryRollConfig { category = ShopCategory.Equipment, minListings = 0, maxListings = 0, allowDuplicates = false },
+        new ShopCategoryRollConfig { category = ShopCategory.Equipment, minListings = 6, maxListings = 7, allowDuplicates = false },
         new ShopCategoryRollConfig { category = ShopCategory.Consumables, minListings = 2, maxListings = 2, allowDuplicates = false }
     };
 
@@ -411,37 +411,35 @@ public class ShopCatalogData : ScriptableObject
 
             int min = Mathf.Max(0, cfg.minListings);
             int max = Mathf.Max(min, cfg.maxListings);
-            if (max == 0) continue;
 
-            List<ShopPoolEntry> candidates = new List<ShopPoolEntry>();
+            List<ShopPoolEntry> guaranteed = new List<ShopPoolEntry>();
+            List<ShopPoolEntry> available = new List<ShopPoolEntry>();
             for (int i = 0; i < itemPool.Count; i++)
             {
                 ShopPoolEntry entry = itemPool[i];
-                if (entry != null && entry.itemAsset != null && entry.category == cfg.category && entry.spawnWeight > 0f)
-                    candidates.Add(entry);
+                if (entry == null || entry.itemAsset == null || entry.category != cfg.category)
+                    continue;
+
+                if (entry.alwaysIncluded)
+                    guaranteed.Add(entry);
+
+                if (entry.spawnWeight > 0f && (!entry.alwaysIncluded || cfg.allowDuplicates))
+                    available.Add(entry);
             }
 
-            if (candidates.Count == 0) continue;
+            if (max == 0 && guaranteed.Count == 0) continue;
+
+            // Guaranteed items first (always included in pool order, even if exceeding maxListings)
+            for (int i = 0; i < guaranteed.Count; i++)
+                results.Add(CreateRuntimeListing(guaranteed[i]));
+
+            if (max == 0 || available.Count == 0) continue;
 
             int targetCount = UnityEngine.Random.Range(min, max + 1);
             if (!cfg.allowDuplicates)
-                targetCount = Mathf.Min(targetCount, candidates.Count);
+                targetCount = Mathf.Min(targetCount, guaranteed.Count + available.Count);
 
-            if (targetCount <= 0) continue;
-
-            List<ShopPoolEntry> available = new List<ShopPoolEntry>(candidates);
-            int picked = 0;
-
-            // Guaranteed items first
-            for (int i = available.Count - 1; i >= 0 && picked < targetCount; i--)
-            {
-                if (!available[i].alwaysIncluded) continue;
-
-                results.Add(CreateRuntimeListing(available[i]));
-                picked++;
-                if (!cfg.allowDuplicates)
-                    available.RemoveAt(i);
-            }
+            int picked = guaranteed.Count;
 
             // Weighted random selection for remaining slots
             while (picked < targetCount && available.Count > 0)

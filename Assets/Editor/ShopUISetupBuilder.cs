@@ -148,7 +148,7 @@ public static class ShopUISetupBuilder
         catalog.categoryConfigs = new List<ShopCategoryRollConfig>
         {
             new ShopCategoryRollConfig { category = ShopCategory.Weapons, minListings = 3, maxListings = 4, allowDuplicates = false },
-            new ShopCategoryRollConfig { category = ShopCategory.Equipment, minListings = 3, maxListings = 4, allowDuplicates = false },
+            new ShopCategoryRollConfig { category = ShopCategory.Equipment, minListings = 6, maxListings = 7, allowDuplicates = false },
             new ShopCategoryRollConfig { category = ShopCategory.Consumables, minListings = 2, maxListings = 2, allowDuplicates = false }
         };
 
@@ -160,6 +160,15 @@ public static class ShopUISetupBuilder
         AddPoolEntry(pool, "Assets/Weapons/SniperRifle.asset", ShopCategory.Weapons, 1400, 0.7f, 1, 1, "SNIPER // .308 WIN");
         AddPoolEntry(pool, "Assets/Consumables/Medkit.asset", ShopCategory.Consumables, 180, 1.5f, 2, 5, "MEDICAL // +50 HP");
         AddPoolEntry(pool, "Assets/Consumables/FragGrenade.asset", ShopCategory.Consumables, 140, 1.2f, 2, 5, "ORDNANCE // HE");
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Masks/Mask_01_DustRespirator.asset", ShopCategory.Equipment, 0, 1.0f, 1, 1, "", alwaysIncluded: true, unlimitedStock: true, priceVariance: 0f);
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Vests/Vest_01_FieldHarness.asset", ShopCategory.Equipment, 250, 1.4f, 1, 2, "");
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Vests/Vest_02_PressVest.asset", ShopCategory.Equipment, 550, 1.2f, 1, 2, "");
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Vests/Vest_03_TacticalPlateCarrier.asset", ShopCategory.Equipment, 1200, 0.9f, 1, 1, "");
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Vests/Vest_04_JuggernautRig.asset", ShopCategory.Equipment, 2400, 0.5f, 1, 1, "");
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Vests/Vest_05_AegisExoArmor.asset", ShopCategory.Equipment, 4500, 0.25f, 1, 1, "");
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Masks/Mask_02_CBRNFilterMask.asset", ShopCategory.Equipment, 900, 1.0f, 1, 1, "", alwaysIncluded: true);
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Masks/Mask_03_VanguardTacticalMask.asset", ShopCategory.Equipment, 2000, 0.6f, 1, 1, "", alwaysIncluded: true);
+        AddPoolEntry(pool, "Assets/Resources/Equipment/Masks/Mask_04_ApexHazardVisor.asset", ShopCategory.Equipment, 3800, 0.3f, 1, 1, "", alwaysIncluded: true);
 
         catalog.itemPool = pool;
         EditorUtility.SetDirty(catalog);
@@ -174,7 +183,10 @@ public static class ShopUISetupBuilder
         float spawnWeight,
         int minStock,
         int maxStock,
-        string tagOverride)
+        string tagOverride,
+        bool alwaysIncluded = false,
+        bool unlimitedStock = false,
+        float priceVariance = 0.05f)
     {
         ScriptableObject asset = AssetDatabase.LoadAssetAtPath<ScriptableObject>(assetPath);
         if (asset == null)
@@ -188,12 +200,12 @@ public static class ShopUISetupBuilder
             itemAsset = asset,
             category = category,
             basePrice = basePrice,
-            priceVariance = 0.05f,
+            priceVariance = priceVariance,
             spawnWeight = spawnWeight,
-            alwaysIncluded = false,
+            alwaysIncluded = alwaysIncluded,
             minStock = minStock,
             maxStock = maxStock,
-            unlimitedStock = false,
+            unlimitedStock = unlimitedStock,
             categoryTagOverride = tagOverride
         });
     }

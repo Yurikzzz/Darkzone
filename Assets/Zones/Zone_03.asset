@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Zone_03
   m_EditorClassIdentifier: 
   zoneId: zone_03
-  sectorCode: SECTOR 03 // SUBTERRANEAN
-  zoneName: BLACKSITE CORE
+  sectorCode: SECTOR 03 // MEDICAL
+  zoneName: MERCY GENERAL HOSPITAL
   tier: 3
   difficultyLabel: EXTREME
-  metadataSubtitle: "0.9 KM\xB2  \u2022  REC. CLASS 3"
+  metadataSubtitle: "0.6 KM\xB2  \u2022  REC. CLASS 3"
   isUnlocked: 1
   requiredProtectionClass: 3
   lockRequirementText: 'REQ: CLASS 3 MASK'
@@ -32,3 +32,10 @@ MonoBehaviour:
   legendaryWeight: 22
   exoticWeight: 10
   chestConsumableDropChanceOverride: -1
+  chestEquipmentDropChanceOverride: -1
+  startingWaveEnemies: 8
+  enemiesAddedPerWave: 3
+  maxConcurrentAliveEnemies: 14
+  waveIntermissionSeconds: 5
+  minEvacWave: 10
+  waveRarityRampMaxWave: 20
